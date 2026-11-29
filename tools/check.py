@@ -273,6 +273,17 @@ def main() -> None:
             ROOT / "tests" / "physics_contracts.mojo", directory / "physics", packages
         )
         subprocess.run([str(directory / "physics"), str(directory)], check=True)
+        require_compile(
+            ROOT / "tests" / "physics_inventory.mojo", directory / "inventory", packages
+        )
+        subprocess.run(
+            [
+                str(directory / "inventory"),
+                str(ROOT / "tests/fixtures/physics_box.usda"),
+                str(ROOT / "tests/fixtures/physics_inventory_instances.usda"),
+            ],
+            check=True,
+        )
         value_report = check_values(directory, require_compile, ROOT, packages, library)
         graphics_report = check_graphics(directory, require_compile, ROOT, packages)
         information_report = check_information(

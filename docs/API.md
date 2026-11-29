@@ -119,6 +119,18 @@ USDZ is read as a package. Editing through a stronger saved overlay and repackag
 to a new USDZ preserves the original archive; in-place ZIP editing is not exposed.
 Packaging retains empty asset-array slots, including metadata and time samples.
 
+### Physics inventory
+
+`physics_inventory(stage, include_instance_proxies=False)` returns one composed
+working-set traversal of physics scenes, bodies, colliders, articulation roots
+and joint paths, retaining USD stage units. It does not load payloads or flatten
+instances by default. `read_physics_scene` and `read_collision` provide typed
+scene gravity, collision flags, approximation and bound physics material.
+The fixed/revolute/prismatic reader remains compatible. Use `read_joint_frame`,
+`read_spherical_joint`, `read_distance_joint` and `read_axis_limit` for common
+frames, break limits, cone/distance limits and D6 axes. Unknown joint types are
+listed separately rather than silently converted into supported constraints.
+
 ### Catalogs and splines
 
 `value_types()` lists the linked SDK's registered names, roles and array/view
@@ -154,6 +166,15 @@ The SDK can omit an invalid site's raw path; such a site retains an empty path.
 Use `examples/validate_scene.mojo` for a failing exit status when errors are found.
 
 ## Optional Hydra imaging
+
+`RenderSession.available_aovs()` lists outputs advertised by the renderer.
+`configure_aovs(names)` selects outputs for subsequent renders and invalidates
+the previous frame. `aov_info(name)` reports extent, channel count and native
+component format. Use `read_float_aov_into` for floating-point/normalized-byte
+outputs and `read_int_aov_into` for exact Int32 IDs. Render outputs retain the
+renderer convention: `depth` is clip-space depth, not a metric distance map;
+Storm's `Neye` is an encoded camera-space normal. Unsupported outputs fail
+explicitly; no implicit substitute or CPU fallback is performed.
 
 `from usd_mojo.imaging import RenderSession, RenderImage, renderer_plugins` uses
 an opt-in native library, built with `USD_MOJO_IMAGING=ON`.

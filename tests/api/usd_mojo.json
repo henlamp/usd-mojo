@@ -1,17 +1,21 @@
 {
-  "api_version": "0.2",
+  "api_version": "0.3",
   "exports": [
     "ArraySnapshot",
     "AssetDependency",
     "AssetPathData",
     "AttributeEdit",
+    "AxisLimitData",
     "BodyData",
     "CameraData",
     "ChangeSet",
+    "CollisionData",
     "CompositionArc",
+    "DistanceJointData",
     "DriveData",
     "EditTarget",
     "JointData",
+    "JointFrameData",
     "Layer",
     "LayerOffset",
     "LoadRule",
@@ -22,6 +26,8 @@
     "Metadata",
     "NamespaceCheck",
     "NamespaceEditor",
+    "PhysicsInventory",
+    "PhysicsSceneData",
     "PrimArc",
     "PrimInfo",
     "PrimvarData",
@@ -33,6 +39,7 @@
     "SchemaTypeInfo",
     "ShaderConnection",
     "ShaderGraph",
+    "SphericalJointData",
     "Spline",
     "SplineExtrapolation",
     "SplineKnot",
@@ -78,17 +85,24 @@
     "mute_layer",
     "muted_layers",
     "override_prim",
+    "physics_inventory",
     "poll_changes",
     "population_mask",
     "purpose",
+    "read_axis_limit",
     "read_body",
     "read_camera",
+    "read_collision",
+    "read_distance_joint",
     "read_drive",
     "read_joint",
+    "read_joint_frame",
     "read_mass",
     "read_material",
     "read_normals",
+    "read_physics_scene",
     "read_primvar",
+    "read_spherical_joint",
     "register_plugins",
     "remove_prim",
     "remove_property_opinion",
@@ -444,6 +458,21 @@
     "graphics.read_primvar": [
       "def read_primvar( stage: Stage, path: String, name: String, time: TimeCode = .default ) raises UsdError -> PrimvarData"
     ],
+    "imaging.AovInfo": [
+      "@fieldwise_init struct AovInfo(Copyable)"
+    ],
+    "imaging.AovInfo.channels": [
+      "var channels: Int"
+    ],
+    "imaging.AovInfo.component_type": [
+      "var component_type: String"
+    ],
+    "imaging.AovInfo.height": [
+      "var height: Int"
+    ],
+    "imaging.AovInfo.width": [
+      "var width: Int"
+    ],
     "imaging.RenderImage": [
       "struct RenderImage(Movable)"
     ],
@@ -474,11 +503,20 @@
       "def __deinit__(deinit self)"
     ],
     "imaging.RenderSession.__init__": [
-      "def __init__( out self, stage: Stage, width: Int, height: Int, *, renderer: String = \"\" ) raises UsdError",
+      "def __init__( out self, stage: Stage, width: Int, height: Int, *, renderer: String = \"\", ) raises UsdError",
       "def __init__(out self, *, deinit move: Self)"
+    ],
+    "imaging.RenderSession.aov_info": [
+      "def aov_info(self, name: String) raises UsdError -> AovInfo"
+    ],
+    "imaging.RenderSession.available_aovs": [
+      "def available_aovs(self) raises UsdError -> List[String]"
     ],
     "imaging.RenderSession.backend": [
       "def backend(self) raises UsdError -> String"
+    ],
+    "imaging.RenderSession.configure_aovs": [
+      "def configure_aovs(mut self, names: List[String]) raises UsdError"
     ],
     "imaging.RenderSession.converged": [
       "var converged: Bool"
@@ -488,6 +526,12 @@
     ],
     "imaging.RenderSession.height": [
       "var height: Int"
+    ],
+    "imaging.RenderSession.read_float_aov_into": [
+      "def read_float_aov_into( mut self, name: String, values: MutSpan[Float32, _] ) raises UsdError"
+    ],
+    "imaging.RenderSession.read_int_aov_into": [
+      "def read_int_aov_into( mut self, name: String, values: MutSpan[Int32, _] ) raises UsdError"
     ],
     "imaging.RenderSession.read_into": [
       "def read_into(mut self, pixels: MutSpan[Float32, _]) raises UsdError"
@@ -862,6 +906,18 @@
     "metadata.set_metadata": [
       "def set_metadata( mut stage: Stage, key: String, value: Metadata, *, path: String = \"\", attribute: String = \"\", dictionary: String = \"\", ) raises UsdError"
     ],
+    "physics.AxisLimitData": [
+      "@fieldwise_init struct AxisLimitData(ImplicitlyCopyable)"
+    ],
+    "physics.AxisLimitData.applied": [
+      "var applied: Bool"
+    ],
+    "physics.AxisLimitData.high": [
+      "var high: Float64"
+    ],
+    "physics.AxisLimitData.low": [
+      "var low: Float64"
+    ],
     "physics.BodyData": [
       "@fieldwise_init struct BodyData(ImplicitlyCopyable)"
     ],
@@ -879,6 +935,36 @@
     ],
     "physics.BodyData.velocity": [
       "var velocity: Vector3"
+    ],
+    "physics.CollisionData": [
+      "@fieldwise_init struct CollisionData(Copyable)"
+    ],
+    "physics.CollisionData.approximation": [
+      "var approximation: String"
+    ],
+    "physics.CollisionData.enabled": [
+      "var enabled: Bool"
+    ],
+    "physics.CollisionData.geometry_type": [
+      "var geometry_type: String"
+    ],
+    "physics.CollisionData.material": [
+      "var material: MaterialData"
+    ],
+    "physics.CollisionData.path": [
+      "var path: String"
+    ],
+    "physics.DistanceJointData": [
+      "@fieldwise_init struct DistanceJointData(Copyable)"
+    ],
+    "physics.DistanceJointData.frame": [
+      "var frame: JointFrameData"
+    ],
+    "physics.DistanceJointData.maximum": [
+      "var maximum: Float64"
+    ],
+    "physics.DistanceJointData.minimum": [
+      "var minimum: Float64"
     ],
     "physics.DriveData": [
       "@fieldwise_init struct DriveData(Copyable)"
@@ -949,6 +1035,45 @@
     "physics.JointData.upper_limit": [
       "var upper_limit: Float64"
     ],
+    "physics.JointFrameData": [
+      "@fieldwise_init struct JointFrameData(Copyable)"
+    ],
+    "physics.JointFrameData.body0": [
+      "var body0: String"
+    ],
+    "physics.JointFrameData.body1": [
+      "var body1: String"
+    ],
+    "physics.JointFrameData.break_force": [
+      "var break_force: Float64"
+    ],
+    "physics.JointFrameData.break_torque": [
+      "var break_torque: Float64"
+    ],
+    "physics.JointFrameData.collision_enabled": [
+      "var collision_enabled: Bool"
+    ],
+    "physics.JointFrameData.enabled": [
+      "var enabled: Bool"
+    ],
+    "physics.JointFrameData.exclude_from_articulation": [
+      "var exclude_from_articulation: Bool"
+    ],
+    "physics.JointFrameData.kind": [
+      "var kind: String"
+    ],
+    "physics.JointFrameData.local_position0": [
+      "var local_position0: Vector3"
+    ],
+    "physics.JointFrameData.local_position1": [
+      "var local_position1: Vector3"
+    ],
+    "physics.JointFrameData.local_rotation0": [
+      "var local_rotation0: Quaternion"
+    ],
+    "physics.JointFrameData.local_rotation1": [
+      "var local_rotation1: Quaternion"
+    ],
     "physics.MassData": [
       "@fieldwise_init struct MassData(ImplicitlyCopyable)"
     ],
@@ -991,8 +1116,74 @@
     "physics.MaterialData.static_friction": [
       "var static_friction: Float64"
     ],
+    "physics.PhysicsInventory": [
+      "@fieldwise_init struct PhysicsInventory(Copyable)"
+    ],
+    "physics.PhysicsInventory.articulation_roots": [
+      "var articulation_roots: List[String]"
+    ],
+    "physics.PhysicsInventory.bodies": [
+      "var bodies: List[String]"
+    ],
+    "physics.PhysicsInventory.colliders": [
+      "var colliders: List[String]"
+    ],
+    "physics.PhysicsInventory.joints": [
+      "var joints: List[String]"
+    ],
+    "physics.PhysicsInventory.kilograms_per_unit": [
+      "var kilograms_per_unit: Float64"
+    ],
+    "physics.PhysicsInventory.meters_per_unit": [
+      "var meters_per_unit: Float64"
+    ],
+    "physics.PhysicsInventory.other_joint_types": [
+      "var other_joint_types: List[String]"
+    ],
+    "physics.PhysicsInventory.scenes": [
+      "var scenes: List[String]"
+    ],
+    "physics.PhysicsInventory.up_axis": [
+      "var up_axis: String"
+    ],
+    "physics.PhysicsSceneData": [
+      "@fieldwise_init struct PhysicsSceneData(ImplicitlyCopyable)"
+    ],
+    "physics.PhysicsSceneData.gravity_direction": [
+      "var gravity_direction: Vector3"
+    ],
+    "physics.PhysicsSceneData.gravity_magnitude": [
+      "var gravity_magnitude: Float64"
+    ],
+    "physics.SphericalJointData": [
+      "@fieldwise_init struct SphericalJointData(Copyable)"
+    ],
+    "physics.SphericalJointData.axis": [
+      "var axis: String"
+    ],
+    "physics.SphericalJointData.cone_angle0": [
+      "var cone_angle0: Float64"
+    ],
+    "physics.SphericalJointData.cone_angle1": [
+      "var cone_angle1: Float64"
+    ],
+    "physics.SphericalJointData.frame": [
+      "var frame: JointFrameData"
+    ],
+    "physics.physics_inventory": [
+      "def physics_inventory( stage: Stage, *, include_instance_proxies: Bool = False ) raises UsdError -> PhysicsInventory"
+    ],
+    "physics.read_axis_limit": [
+      "def read_axis_limit( stage: Stage, path: String, instance: String, time: TimeCode = .default ) raises UsdError -> AxisLimitData"
+    ],
     "physics.read_body": [
       "def read_body( stage: Stage, var path: String, time: TimeCode = .default ) raises UsdError -> BodyData"
+    ],
+    "physics.read_collision": [
+      "def read_collision( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> CollisionData"
+    ],
+    "physics.read_distance_joint": [
+      "def read_distance_joint( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> DistanceJointData"
     ],
     "physics.read_drive": [
       "def read_drive( stage: Stage, var path: String, instance: String, time: TimeCode = .default ) raises UsdError -> DriveData"
@@ -1000,11 +1191,20 @@
     "physics.read_joint": [
       "def read_joint( stage: Stage, var path: String, time: TimeCode = .default ) raises UsdError -> JointData"
     ],
+    "physics.read_joint_frame": [
+      "def read_joint_frame( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> JointFrameData"
+    ],
     "physics.read_mass": [
       "def read_mass( stage: Stage, var path: String, time: TimeCode = .default ) raises UsdError -> MassData"
     ],
     "physics.read_material": [
       "def read_material( stage: Stage, var collider_path: String, time: TimeCode = .default ) raises UsdError -> MaterialData"
+    ],
+    "physics.read_physics_scene": [
+      "def read_physics_scene( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> PhysicsSceneData"
+    ],
+    "physics.read_spherical_joint": [
+      "def read_spherical_joint( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> SphericalJointData"
     ],
     "resolver.ResolverContext": [
       "struct ResolverContext(Movable)"

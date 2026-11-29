@@ -6,6 +6,8 @@ Mass/density zero and inertia zero retain USD's request for derived values.
 Schema readers do not integrate physics or select solver-specific defaults.
 """
 from std.math import isfinite
+from std.ffi import c_int, external_call
+from ._bridge import _take_strings, _c_bytes, _check
 from .errors import UsdError
 from .stage import Stage, TimeCode
 from .values import Vector3, Quaternion
@@ -146,6 +148,113 @@ def _endpoint(
     return targets[0] if len(targets) else String("")
 
 
+@fieldwise_init
+struct JointFrameData(Copyable):
+    var kind: String
+    var enabled: Bool
+    var collision_enabled: Bool
+    var exclude_from_articulation: Bool
+    var body0: String
+    var body1: String
+    var local_position0: Vector3
+    var local_rotation0: Quaternion
+    var local_position1: Vector3
+    var local_rotation1: Quaternion
+    var break_force: Float64
+    var break_torque: Float64
+
+
+def read_joint_frame(
+    stage: Stage, path: String, time: TimeCode = .default
+) raises UsdError -> JointFrameData:
+    """Read common frame and break limits on a physics joint."""
+    var name = _c_bytes(path)
+    var is_joint = external_call["usdm_is_physics_joint", c_int](
+        stage._handle, name.unsafe_ptr()
+    )
+    _check(Int64(is_joint))
+    if not is_joint:
+        raise UsdError(.type_mismatch, "Prim is not a PhysicsJoint")
+    return JointFrameData(
+        stage.prim_type(path),
+        stage.read_bool(path, "physics:jointEnabled", time),
+        stage.read_bool(path, "physics:collisionEnabled", time),
+        stage.read_bool(path, "physics:excludeFromArticulation", time),
+        _endpoint(stage, path, "physics:body0"),
+        _endpoint(stage, path, "physics:body1"),
+        stage.read_vector3(path, "physics:localPos0", time),
+        stage.read_quaternion(path, "physics:localRot0", time),
+        stage.read_vector3(path, "physics:localPos1", time),
+        stage.read_quaternion(path, "physics:localRot1", time),
+        stage.read_float(path, "physics:breakForce", time),
+        stage.read_float(path, "physics:breakTorque", time),
+    )
+
+
+@fieldwise_init
+struct SphericalJointData(Copyable):
+    var frame: JointFrameData
+    var axis: String
+    var cone_angle0: Float64
+    var cone_angle1: Float64
+
+
+def read_spherical_joint(
+    stage: Stage, path: String, time: TimeCode = .default
+) raises UsdError -> SphericalJointData:
+    """Preserve USD cone angles in degrees, including negative unset limits."""
+    if stage.prim_type(path) != "PhysicsSphericalJoint":
+        raise UsdError(.type_mismatch, "Prim is not a PhysicsSphericalJoint")
+    return SphericalJointData(
+        read_joint_frame(stage, path, time),
+        stage.read_text(path, "physics:axis", time),
+        stage.read_float(path, "physics:coneAngle0Limit", time),
+        stage.read_float(path, "physics:coneAngle1Limit", time),
+    )
+
+
+@fieldwise_init
+struct DistanceJointData(Copyable):
+    var frame: JointFrameData
+    var minimum: Float64
+    var maximum: Float64
+
+
+def read_distance_joint(
+    stage: Stage, path: String, time: TimeCode = .default
+) raises UsdError -> DistanceJointData:
+    """Preserve USD stage-distance limits and negative unset values."""
+    if stage.prim_type(path) != "PhysicsDistanceJoint":
+        raise UsdError(.type_mismatch, "Prim is not a PhysicsDistanceJoint")
+    return DistanceJointData(
+        read_joint_frame(stage, path, time),
+        stage.read_float(path, "physics:minDistance", time),
+        stage.read_float(path, "physics:maxDistance", time),
+    )
+
+
+@fieldwise_init
+struct AxisLimitData(ImplicitlyCopyable):
+    var applied: Bool
+    var low: Float64
+    var high: Float64
+
+
+def read_axis_limit(
+    stage: Stage, path: String, instance: String, time: TimeCode = .default
+) raises UsdError -> AxisLimitData:
+    """Read a multiple-apply PhysicsLimitAPI instance without altering sentinels.
+    """
+    if not stage.has_schema(path, String("PhysicsLimitAPI:", instance)):
+        return AxisLimitData(False, 0, 0)
+    var prefix = String("limit:", instance, ":physics:")
+    return AxisLimitData(
+        True,
+        stage.read_float(path, prefix + "low", time),
+        stage.read_float(path, prefix + "high", time),
+    )
+
+
 def read_joint(
     stage: Stage, var path: String, time: TimeCode = .default
 ) raises UsdError -> JointData:
@@ -190,4 +299,98 @@ def read_joint(
         upper,
         limits,
         drive^,
+    )
+
+
+@fieldwise_init
+struct PhysicsSceneData(ImplicitlyCopyable):
+    var gravity_direction: Vector3
+    var gravity_magnitude: Float64
+
+
+@fieldwise_init
+struct CollisionData(Copyable):
+    var path: String
+    var geometry_type: String
+    var enabled: Bool
+    var approximation: String
+    var material: MaterialData
+
+
+def read_physics_scene(
+    stage: Stage, path: String, time: TimeCode = .default
+) raises UsdError -> PhysicsSceneData:
+    if stage.prim_type(path) != "PhysicsScene":
+        raise UsdError(.type_mismatch, "Prim is not a PhysicsScene")
+    return PhysicsSceneData(
+        stage.read_vector3(path, "physics:gravityDirection", time),
+        stage.read_float(path, "physics:gravityMagnitude", time),
+    )
+
+
+def read_collision(
+    stage: Stage, path: String, time: TimeCode = .default
+) raises UsdError -> CollisionData:
+    if not stage.has_schema(path, "PhysicsCollisionAPI"):
+        raise UsdError(.type_mismatch, "Prim has no PhysicsCollisionAPI")
+    var approximation = String("")
+    if stage.has_schema(path, "PhysicsMeshCollisionAPI"):
+        approximation = stage.read_text(path, "physics:approximation", time)
+    return CollisionData(
+        path,
+        stage.prim_type(path),
+        stage.read_bool(path, "physics:collisionEnabled", time),
+        approximation^,
+        read_material(stage, path, time),
+    )
+
+
+@fieldwise_init
+struct PhysicsInventory(Copyable):
+    """Composed working-set paths and unconverted USD stage units."""
+
+    var meters_per_unit: Float64
+    var kilograms_per_unit: Float64
+    var up_axis: String
+    var scenes: List[String]
+    var bodies: List[String]
+    var colliders: List[String]
+    var articulation_roots: List[String]
+    var joints: List[String]
+    var other_joint_types: List[String]
+
+
+def _inventory_paths(text: String) -> List[String]:
+    var result = List[String]()
+    for path in text.split("\n"):
+        if path.byte_length():
+            result.append(String(path))
+    return result^
+
+
+def physics_inventory(
+    stage: Stage, *, include_instance_proxies: Bool = False
+) raises UsdError -> PhysicsInventory:
+    """Discover active physics objects without expanding inactive payloads.
+
+    Unrecognized joint types remain visible to runtime adapters rather than
+    being silently treated as supported joints.
+    """
+    var groups = _take_strings(
+        external_call["usdm_physics_inventory", UInt64](
+            stage._handle, c_int(include_instance_proxies)
+        )
+    )
+    if len(groups) != 6:
+        raise UsdError(.internal, "Invalid physics inventory")
+    return PhysicsInventory(
+        stage.meters_per_unit(),
+        stage.kilograms_per_unit(),
+        stage.up_axis(),
+        _inventory_paths(groups[0]),
+        _inventory_paths(groups[1]),
+        _inventory_paths(groups[2]),
+        _inventory_paths(groups[3]),
+        _inventory_paths(groups[4]),
+        _inventory_paths(groups[5]),
     )

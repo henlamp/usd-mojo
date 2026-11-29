@@ -38,6 +38,16 @@ static_assert(PXR_VERSION == USDM_EXPECTED_SDK_VERSION, "Selected SDK differs fr
 #include <pxr/usd/usdGeom/xformCache.h>
 #include <pxr/usd/usdPhysics/metrics.h>
 #include <pxr/usd/usdPhysics/tokens.h>
+#include <pxr/usd/usdPhysics/articulationRootAPI.h>
+#include <pxr/usd/usdPhysics/collisionAPI.h>
+#include <pxr/usd/usdPhysics/rigidBodyAPI.h>
+#include <pxr/usd/usdPhysics/scene.h>
+#include <pxr/usd/usdPhysics/joint.h>
+#include <pxr/usd/usdPhysics/fixedJoint.h>
+#include <pxr/usd/usdPhysics/revoluteJoint.h>
+#include <pxr/usd/usdPhysics/prismaticJoint.h>
+#include <pxr/usd/usdPhysics/sphericalJoint.h>
+#include <pxr/usd/usdPhysics/distanceJoint.h>
 #include <pxr/usd/usdShade/materialBindingAPI.h>
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop

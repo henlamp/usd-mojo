@@ -1,0 +1,47 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 0.01
+    kilogramsPerUnit = 2
+    upAxis = "Y"
+)
+
+def Xform "Robot" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Cube "Link" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsCollisionAPI"]
+    ) {}
+    def PhysicsSphericalJoint "Joint"
+    {
+        uniform token physics:axis = "Z"
+        float physics:coneAngle0Limit = 35
+        float physics:coneAngle1Limit = 50
+        float physics:breakForce = 123
+    }
+    def PhysicsDistanceJoint "Distance"
+    {
+        float physics:minDistance = 2
+        float physics:maxDistance = 5
+    }
+    def PhysicsJoint "SixAxis" (
+        prepend apiSchemas = ["PhysicsLimitAPI:transX"]
+    )
+    {
+        float limit:transX:physics:low = -3
+        float limit:transX:physics:high = 7
+    }
+}
+
+def Xform "World"
+{
+    def Xform "Instance" (
+        instanceable = true
+        prepend references = </Robot>
+    ) {}
+    def Cube "Inactive" (
+        active = false
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    ) {}
+}

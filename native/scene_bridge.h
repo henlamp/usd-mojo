@@ -108,6 +108,32 @@ USDM_API uint64_t usdm_information(uint64_t h, int32_t kind, const char *path,
                                    const char *dict) noexcept {
     return protect_owned([&]() { return information(h, kind, path, name, key, dict); });
 }
+USDM_API uint64_t usdm_physics_inventory(uint64_t h, int32_t proxies) noexcept {
+    return protect_owned([&]() {
+        auto result = std::make_unique<StringsOwner>();
+        result->values.resize(6);
+        Usd_PrimFlagsPredicate predicate = UsdPrimDefaultPredicate;
+        if (proxies) predicate = UsdTraverseInstanceProxies();
+        for (const auto &p : owner(h).stage->Traverse(predicate)) {
+            auto append = [&](size_t index) {
+                result->values[index] += p.GetPath().GetString();
+                result->values[index] += '\n';
+            };
+            if (p.IsA<UsdPhysicsScene>()) append(0);
+            if (p.HasAPI<UsdPhysicsRigidBodyAPI>()) append(1);
+            if (p.HasAPI<UsdPhysicsCollisionAPI>()) append(2);
+            if (p.HasAPI<UsdPhysicsArticulationRootAPI>()) append(3);
+            if (p.IsA<UsdPhysicsFixedJoint>() || p.IsA<UsdPhysicsRevoluteJoint>() ||
+                p.IsA<UsdPhysicsPrismaticJoint>() || p.IsA<UsdPhysicsSphericalJoint>() ||
+                p.IsA<UsdPhysicsDistanceJoint>() || p.GetTypeName() == UsdPhysicsTokens->PhysicsJoint) append(4);
+            else if (p.IsA<UsdPhysicsJoint>()) append(5);
+        }
+        return result;
+    });
+}
+USDM_API int32_t usdm_is_physics_joint(uint64_t h, const char *path) noexcept {
+    return protect([&]() { return int32_t(prim(h, path).IsA<UsdPhysicsJoint>()); }, int32_t(-1));
+}
 USDM_API int64_t usdm_strings_count(uint64_t h) noexcept {
     return protect([&]() { return int64_t(strings_owner(h).values.size()); },
                    int64_t(-1));

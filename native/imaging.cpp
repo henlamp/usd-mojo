@@ -22,7 +22,9 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <sstream>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -187,6 +189,53 @@ void read_pixels(RenderSessionOwner &session, float *output, int64_t count) {
         require(std::isfinite(component(i)), "Renderer returned a nonfinite color component", ErrorKind::InvalidData);
     for (int64_t i = 0; i < count; ++i) output[i] = component(i);
 }
+template<class T> void read_typed_aov(RenderSessionOwner &session, const char *name,
+                                      HdFormat component, T *output, int64_t count) {
+    require(session.has_frame, "Render a frame before readback");
+    require(name && *name && output, "AOV name and destination are required");
+    auto buffer = session.engine->GetAovRenderBuffer(TfToken(name));
+    require(buffer, "AOV is not available in this frame", ErrorKind::Unsupported);
+    require(buffer->GetWidth() == unsigned(session.width) &&
+            buffer->GetHeight() == unsigned(session.height) && buffer->GetDepth() == 1,
+            "Renderer returned a different AOV extent", ErrorKind::InvalidData);
+    const auto format = buffer->GetFormat();
+    const auto channels = HdGetComponentCount(format);
+    const auto source_type = HdGetComponentFormat(format);
+    const auto component_bytes = source_type == HdFormatFloat16 ? 2 :
+        (source_type == HdFormatUNorm8 || source_type == HdFormatSNorm8) ? 1 : 4;
+    const bool convertible = std::is_same_v<T, float> &&
+        (source_type == HdFormatFloat16 || source_type == HdFormatUNorm8 || source_type == HdFormatSNorm8);
+    require((source_type == component || convertible) && channels >= 1 && channels <= 4 &&
+            HdDataSizeOfFormat(format) == channels * size_t(component_bytes),
+            "AOV component format does not match destination type", ErrorKind::Unsupported);
+    const auto expected = int64_t(session.width) * session.height * int64_t(channels);
+    require(count == expected, "AOV output extent mismatch");
+    buffer->Resolve();
+    const auto data = buffer->Map();
+    struct Unmap { HdRenderBuffer *buffer; ~Unmap() { buffer->Unmap(); } } unmap{buffer};
+    require(data != nullptr, "Cannot map AOV buffer", ErrorKind::Sdk);
+    const auto src = reinterpret_cast<uintptr_t>(data);
+    const auto dst = reinterpret_cast<uintptr_t>(output);
+    const auto source_bytes = uint64_t(count) * component_bytes;
+    const auto output_bytes = uint64_t(count) * sizeof(T);
+    require(dst >= src ? dst - src >= source_bytes : src - dst >= output_bytes,
+            "AOV output aliases renderer storage");
+    if constexpr (std::is_same_v<T, float>) {
+        if (source_type == HdFormatFloat16) {
+            for (int64_t i = 0; i < count; ++i) output[i] = float(static_cast<const GfHalf *>(data)[i]);
+            return;
+        }
+        if (source_type == HdFormatUNorm8) {
+            for (int64_t i = 0; i < count; ++i) output[i] = float(static_cast<const uint8_t *>(data)[i]) / 255.0f;
+            return;
+        }
+        if (source_type == HdFormatSNorm8) {
+            for (int64_t i = 0; i < count; ++i) output[i] = std::max(-1.0f, float(static_cast<const int8_t *>(data)[i]) / 127.0f);
+            return;
+        }
+    }
+    std::memcpy(output, data, size_t(output_bytes));
+}
 std::unique_ptr<ImageOwner> capture_image(RenderSessionOwner &session) {
     require(session.has_frame, "Render a frame before readback");
     auto result = std::make_unique<ImageOwner>();
@@ -211,10 +260,13 @@ USDM_IMAGE_API int32_t usdm_image_error_kind() noexcept {
 }
 USDM_IMAGE_API int64_t usdm_render_session_text(uint64_t h, int32_t field, char *out, int64_t size) noexcept {
     return image_protect([&] {
-        require(size >= 0 && (!size || out) && (field == 0 || field == 1), "Invalid render metadata query");
+        require(size >= 0 && (!size || out) && (field >= 0 && field <= 2), "Invalid render metadata query");
         const auto &session = session_owner(h);
-        const auto text = field == 0 ? session.hgi->GetAPIName().GetString()
-                                    : session.engine->GetCurrentRendererId().GetString();
+        std::string text;
+        if (field == 0) text = session.hgi->GetAPIName().GetString();
+        else if (field == 1) text = session.engine->GetCurrentRendererId().GetString();
+        else for (const auto &aov : session.engine->GetRendererAovs())
+            text += aov.GetString() + "\n";
         const auto needed = int64_t(text.size()) + 1;
         if (size) {
             require(size >= needed, "Render metadata buffer is too small");
@@ -259,6 +311,61 @@ USDM_IMAGE_API uint64_t usdm_render_session_readback(uint64_t h) noexcept {
 USDM_IMAGE_API int32_t usdm_render_session_read_into(uint64_t h, float *output, int64_t count) noexcept {
     return image_protect([&] {
         read_pixels(session_owner(h), output, count);
+        return int32_t(0);
+    }, int32_t(-1));
+}
+USDM_IMAGE_API int32_t usdm_render_session_aovs(uint64_t h, const char *names) noexcept {
+    return image_protect([&] {
+        auto &session = session_owner(h);
+        session.has_frame = false;
+        session.converged = false;
+        require(names && *names, "At least one AOV name is required");
+        const auto available = session.engine->GetRendererAovs();
+        std::istringstream input(names);
+        TfTokenVector selected;
+        std::string name;
+        while (std::getline(input, name)) {
+            TfToken token(name);
+            require(!name.empty() && std::find(selected.begin(), selected.end(), token) == selected.end(),
+                    "Empty or duplicate AOV name");
+            require(std::find(available.begin(), available.end(), token) != available.end(),
+                    "Renderer does not support the requested AOV", ErrorKind::Unsupported);
+            selected.push_back(token);
+        }
+        require(session.engine->SetRendererAovs(selected), "Renderer rejected AOV selection", ErrorKind::Unsupported);
+        return int32_t(0);
+    }, int32_t(-1));
+}
+USDM_IMAGE_API int32_t usdm_render_session_float_aov(uint64_t h, const char *name,
+                                                     float *output, int64_t count) noexcept {
+    return image_protect([&] {
+        read_typed_aov(session_owner(h), name, HdFormatFloat32, output, count);
+        return int32_t(0);
+    }, int32_t(-1));
+}
+USDM_IMAGE_API int32_t usdm_render_session_aov_info(uint64_t h, const char *name,
+                                                     int64_t *info, int64_t count) noexcept {
+    return image_protect([&] {
+        auto &session = session_owner(h);
+        require(session.has_frame, "Render a frame before inspecting outputs");
+        require(name && *name && info && count == 4, "Invalid AOV metadata query");
+        auto buffer = session.engine->GetAovRenderBuffer(TfToken(name));
+        require(buffer, "AOV is not available in this frame", ErrorKind::Unsupported);
+        const auto format = buffer->GetFormat();
+        const auto type = HdGetComponentFormat(format);
+        info[0] = buffer->GetWidth();
+        info[1] = buffer->GetHeight();
+        info[2] = HdGetComponentCount(format);
+        info[3] = type == HdFormatFloat32 ? 1 : type == HdFormatInt32 ? 2 :
+                  type == HdFormatFloat16 ? 3 : type == HdFormatUNorm8 ? 4 :
+                  type == HdFormatSNorm8 ? 5 : 0;
+        return int32_t(0);
+    }, int32_t(-1));
+}
+USDM_IMAGE_API int32_t usdm_render_session_int_aov(uint64_t h, const char *name,
+                                                   int32_t *output, int64_t count) noexcept {
+    return image_protect([&] {
+        read_typed_aov(session_owner(h), name, HdFormatInt32, output, count);
         return int32_t(0);
     }, int32_t(-1));
 }

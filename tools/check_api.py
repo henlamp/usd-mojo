@@ -71,7 +71,7 @@ def snapshot(root=ROOT):
         }
     )
     return {
-        "api_version": "0.2",
+        "api_version": "0.3",
         "exports": exports,
         "declarations": {k: sorted(v) for k, v in sorted(declarations.items())},
     }

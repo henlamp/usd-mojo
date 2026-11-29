@@ -137,6 +137,11 @@ def main():
                     extra_flags=('-Xlinker', '-lusd_mojo_imaging', '-Xlinker', str(metrics)))
 
     output = run_renderer(binary, filename, work / 'source.log')
+    aov_binary = work / 'aov'
+    require_compile(ROOT/'tests/aov_render.mojo', aov_binary, ROOT/'src',
+                    extra_flags=('-Xlinker', '-lusd_mojo_imaging'))
+    aovs = run_renderer(aov_binary, filename, work/'aov-source.log')
+    assert 'PASS typed depth/primID AOVs' in aovs
     frames, observations, timing, memory = inspect_frames(output)
     for name, pixels in frames.items():
         write_png(work/(name+'.png'), pixels, WIDTH, HEIGHT)
@@ -166,6 +171,13 @@ def main():
         extra_flags=('-Xlinker', '-lusd_mojo_imaging', '-Xlinker', str(metrics)),
     )
     installed_raw = run_renderer(packaged_binary, filename, work / 'installed.log')
+    packaged_aov = work/'packaged-aov'
+    require_compile(ROOT/'tests/aov_render.mojo', packaged_aov, installed/'include',
+                    bridge=installed/'lib', extra_flags=('-Xlinker', '-lusd_mojo_imaging'))
+    installed_aovs = run_renderer(packaged_aov, filename, work/'aov-installed.log')
+    assert 'PASS typed depth/primID AOVs' in installed_aovs
+    assert render_metadata(aovs) == render_metadata(installed_aovs)
+    report['aovs'] = 'source and installed typed depth, primID and advertised normal output'
     assert render_metadata(installed_raw) == report['rendering']
     installed_frames, _, _, _ = inspect_frames(installed_raw)
     assert installed_frames == frames, 'Installed module changed sequence pixels'

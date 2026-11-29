@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Batched physics inventory with typed scene gravity and collision data, plus
+  optional instance-proxy traversal. Unsupported joint types are reported separately.
+- Typed spherical, distance and multi-axis joint limits and common joint frames.
+- Optional Hydra AOV discovery, multi-output selection and typed float/ID readback.
+
 ## 0.2.0 — 2026-11-06
 
 - Default compiler and compiled packages use stable Mojo 1.2.0.

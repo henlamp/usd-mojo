@@ -1,14 +1,14 @@
 {
   "package": {
     "name": "usd-mojo",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "source": {
     "path": ".."
   },
   "build": {
-    "number": 18,
-    "string": "mojo120_18",
+    "number": 0,
+    "string": "mojo120_0",
     "skip": "not ((osx and arm64) or (linux and x86_64))",
     "files": [
       "lib/mojo/usd_mojo.mojoc",
