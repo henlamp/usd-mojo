@@ -19,6 +19,7 @@ def native_checks(bridge, filename):
         (core, 'usdm_stage_close', [u64], None),
         (image, 'usdm_render_session_open', [u64, text, i32, i32], u64),
         (image, 'usdm_render_session_close', [u64], None),
+        (image, 'usdm_render_session_try_close', [u64], i32),
         (image, 'usdm_render_session_render', [u64, text, ctypes.c_double, i32, i32, i32], i32),
         (image, 'usdm_render_session_info', [u64, ctypes.POINTER(u64), i64], i32),
         (image, 'usdm_render_session_read_into', [u64, ptr, i64], i32),
@@ -43,6 +44,14 @@ def native_checks(bridge, filename):
         image.usdm_image_close(legacy)
         session = image.usdm_render_session_open(stage, b'', WIDTH, HEIGHT)
         assert session
+        # Destruction on the wrong thread must not touch driver state. The next
+        # main-thread session call drains the deferred close.
+        deferred = image.usdm_render_session_open(stage, b'', WIDTH, HEIGHT)
+        assert deferred
+        thread = threading.Thread(target=image.usdm_render_session_close, args=(deferred,))
+        thread.start()
+        thread.join(timeout=10)
+        assert not thread.is_alive()
         core.usdm_stage_close(stage)
         stage = 0
         assert image.usdm_render_session_read_into(session, output, len(output)) == -1
@@ -59,10 +68,12 @@ def native_checks(bridge, filename):
         def wrong_thread():
             status = image.usdm_render_session_info(session, info, 5)
             results.append((status, image.usdm_image_error_kind()))
+            status = image.usdm_render_session_try_close(session)
+            results.append((status, image.usdm_image_error_kind()))
         thread = threading.Thread(target=wrong_thread)
         thread.start()
         thread.join(timeout=10)
-        assert not thread.is_alive() and results == [(-1, 1)] and list(info) == [999]*5
+        assert not thread.is_alive() and results == [(-1, 1), (-1, 1)] and list(info) == [999]*5
         for path, kind in [(b'/MissingCamera', 2), (b'/Cube', 3), (b'Camera', 1)]:
             assert image.usdm_render_session_render(session, path, 0, 0, 8, 0) == -1
             assert image.usdm_image_error_kind() == kind
@@ -77,7 +88,7 @@ def native_checks(bridge, filename):
         metadata = (u64 * 5)()
         assert image.usdm_image_info(owned, metadata, 5) == 0
         before = hashlib.sha256(ctypes.string_at(metadata[4], metadata[3]*4)).hexdigest()
-        image.usdm_render_session_close(session)
+        assert image.usdm_render_session_try_close(session) == 0
         session = 0
         after = hashlib.sha256(ctypes.string_at(metadata[4], metadata[3]*4)).hexdigest()
         assert before == after
@@ -89,7 +100,7 @@ def native_checks(bridge, filename):
         if stage:
             core.usdm_stage_close(stage)
     return ['legacy-image-abi', 'stage-owner-retained', 'read-before-render-rejected', 'wrong-extents-and-null-preserve-output',
-            'thread-affinity', 'failed-render-invalidates-readback', 'image-outlives-session', 'typed-error-contract']
+            'thread-affinity', 'deferred-close', 'failed-render-invalidates-readback', 'image-outlives-session', 'typed-error-contract']
 
 
 

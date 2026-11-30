@@ -23,14 +23,23 @@ def copy_documentation(destination):
         shutil.copy2(ROOT / filename, destination / filename)
     shutil.copytree(ROOT / "licenses", destination / "licenses")
     shutil.copytree(
-        ROOT / "docs", destination / "docs",
+        ROOT / "docs",
+        destination / "docs",
         ignore=shutil.ignore_patterns("evidence", "PACKAGE_README.md"),
     )
+    shutil.copytree(ROOT / "accelerators", destination / "accelerators")
 
 
 def compile_installed(
-    directory, source, binary, *, imaging=False, materialx=False,
-    sdk_prefix=None, materialx_prefix=None, includes=(),
+    directory,
+    source,
+    binary,
+    *,
+    imaging=False,
+    materialx=False,
+    sdk_prefix=None,
+    materialx_prefix=None,
+    includes=(),
 ):
     command = [sys.executable, str(directory / "compile.py")]
     if imaging:

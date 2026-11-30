@@ -9,12 +9,17 @@
 #include <pxr/base/tf/warning.h>
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usdGeom/camera.h>
+#include <pxr/usd/usdGeom/metrics.h>
+#include <pxr/base/gf/camera.h>
+#include <pxr/base/gf/frustum.h>
 #include <pxr/usdImaging/usdImagingGL/engine.h>
 #include <pxr/imaging/hgi/hgi.h>
+#include <pxr/imaging/hgi/texture.h>
 #include <pxr/imaging/cameraUtil/conformWindow.h>
 #include <pxr/imaging/hgi/tokens.h>
 #include <pxr/imaging/hd/renderBuffer.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -27,6 +32,12 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+#if defined(__APPLE__)
+#include <pthread.h>
+#elif defined(__linux__)
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 
 PXR_NAMESPACE_USING_DIRECTIVE
 UsdStageRefPtr usdm_internal_stage(uint64_t handle);
@@ -65,7 +76,31 @@ struct RenderSessionOwner {
     int width, height;
     uint64_t frame = 0;
     bool has_frame = false, converged = false;
+    GfMatrix4d view, projection;
+    double meters_per_unit = 1, near_plane = 0, far_plane = 0;
+    bool perspective = true;
+    RenderSessionOwner *pending_next = nullptr;
 };
+bool on_main_thread() noexcept {
+#if defined(__APPLE__)
+    return pthread_main_np() != 0;
+#elif defined(__linux__)
+    return syscall(SYS_gettid) == getpid();
+#else
+    return false;
+#endif
+}
+// A misplaced move must not destroy GPU state on a foreign thread.
+std::atomic<RenderSessionOwner *> pending_close{nullptr};
+void drain_pending_close() noexcept {
+    if (!on_main_thread()) return;
+    auto *session = pending_close.exchange(nullptr, std::memory_order_acquire);
+    while (session) {
+        auto *next = session->pending_next;
+        delete session;
+        session = next;
+    }
+}
 template<class F, class T> T image_protect(F &&f, T failure) noexcept {
     return image_error.protect([&]() {
         TfErrorMark mark;
@@ -92,10 +127,13 @@ RenderSessionOwner &session_owner(uint64_t h) {
     auto &session = *reinterpret_cast<RenderSessionOwner *>(h);
     require(session.thread == std::this_thread::get_id(),
                   "Render session must be used on its creating thread");
+    drain_pending_close();
     return session;
 }
 std::unique_ptr<RenderSessionOwner> open_session(uint64_t stage, const char *renderer,
                                                int width, int height) {
+    require(on_main_thread(), "Render sessions must be created on the main thread");
+    drain_pending_close();
     require(renderer != nullptr, "Renderer argument is required");
     require(width > 0 && height > 0 && width <= 8192 && height <= 8192 &&
                   int64_t(width) * height <= 16777216, "Render size exceeds the 16 megapixel limit");
@@ -122,6 +160,14 @@ std::unique_ptr<RenderSessionOwner> open_session(uint64_t stage, const char *ren
     require(result->engine->SetRendererAov(TfToken("color")), "Renderer has no color AOV", ErrorKind::Unsupported);
     return result;
 }
+TfTokenVector exposed_aovs(const RenderSessionOwner &session) {
+    auto names=session.engine->GetRendererAovs();
+    // In OpenUSD 26.08 the engine's candidate list omits Storm's instanceId
+    // descriptor, although the renderer implements it.
+    const TfToken instance("instanceId");
+    if(session.engine->GetCurrentRendererId()==TfToken("HdStormRendererPlugin") && std::find(names.begin(),names.end(),instance)==names.end()) names.push_back(instance);
+    return names;
+}
 void render_frame(RenderSessionOwner &session, const char *camera, double time,
                   int default_time, int iterations, int lighting) {
     session.has_frame = false;
@@ -139,6 +185,13 @@ void render_frame(RenderSessionOwner &session, const char *camera, double time,
     const auto cam = UsdGeomCamera(camera_prim);
     require(bool(cam), "Render prim is not a Camera", ErrorKind::TypeMismatch);
     const auto tc = default_time ? UsdTimeCode::Default() : UsdTimeCode(time);
+    auto frustum=cam.GetCamera(tc).GetFrustum();
+    CameraUtilConformWindow(&frustum,CameraUtilMatchVertically,double(session.width)/session.height);
+    session.view=frustum.ComputeViewMatrix();
+    session.projection=frustum.ComputeProjectionMatrix();
+    session.meters_per_unit=UsdGeomGetStageMetersPerUnit(session.stage);
+    session.near_plane=frustum.GetNearFar().GetMin(); session.far_plane=frustum.GetNearFar().GetMax();
+    session.perspective=frustum.GetProjectionType()==GfFrustum::Perspective;
     // Use the scene camera rather than duplicating its state in a free camera.
     // Hydra tracks time, transforms and clip-plane removal through USD notices.
     session.engine->SetCameraPath(cam.GetPath());
@@ -157,50 +210,31 @@ void render_frame(RenderSessionOwner &session, const char *camera, double time,
     session.converged = session.engine->IsConverged();
     session.has_frame = true;
 }
-void read_pixels(RenderSessionOwner &session, float *output, int64_t count) {
-    require(session.has_frame, "Render a frame before readback");
-    const auto expected = int64_t(session.width) * session.height * 4;
-    require(output && count == expected, "Image output extent mismatch");
-    auto buffer = session.engine->GetAovRenderBuffer(TfToken("color"));
-    require(buffer != nullptr, "Renderer did not expose its color buffer", ErrorKind::Sdk);
-    require(buffer->GetWidth() == unsigned(session.width) &&
-                  buffer->GetHeight() == unsigned(session.height), "Renderer returned a different image size", ErrorKind::InvalidData);
-    const auto format = buffer->GetFormat();
-    require(format == HdFormatFloat32Vec4 || format == HdFormatFloat16Vec4 ||
-                  format == HdFormatUNorm8Vec4, "Unsupported renderer color format", ErrorKind::Unsupported);
-    buffer->Resolve();
-    const auto data = buffer->Map();
-    struct Unmap { HdRenderBuffer *buffer; ~Unmap() { buffer->Unmap(); } } unmap{buffer};
-    require(data != nullptr, "Cannot map renderer color buffer", ErrorKind::Sdk);
-    const auto src = reinterpret_cast<uintptr_t>(data);
-    const auto dst = reinterpret_cast<uintptr_t>(output);
-    const auto source_bytes = uint64_t(count) * (format == HdFormatFloat32Vec4 ? 4 :
-                                                format == HdFormatFloat16Vec4 ? 2 : 1);
-    const auto output_bytes = uint64_t(count) * sizeof(float);
-    require(dst >= src ? dst - src >= source_bytes : src - dst >= output_bytes,
-                  "Image output aliases renderer storage");
-    auto component = [&](int64_t i) {
-        return format == HdFormatFloat32Vec4 ? static_cast<const float *>(data)[i] :
-               format == HdFormatFloat16Vec4 ? float(static_cast<const GfHalf *>(data)[i]) :
-               float(static_cast<const uint8_t *>(data)[i]) / 255.0f;
-    };
-    // Validate before touching caller memory, including a nonfinite component.
-    for (int64_t i = 0; i < count; ++i)
-        require(std::isfinite(component(i)), "Renderer returned a nonfinite color component", ErrorKind::InvalidData);
-    for (int64_t i = 0; i < count; ++i) output[i] = component(i);
-}
 template<class T> void read_typed_aov(RenderSessionOwner &session, const char *name,
-                                      HdFormat component, T *output, int64_t count) {
+                                      HdFormat component, T *output, int64_t count,
+                                      bool color = false) {
     require(session.has_frame, "Render a frame before readback");
+    if (color) require(output && count == int64_t(session.width) * session.height * 4,
+                       "Image output extent mismatch");
     require(name && *name && output, "AOV name and destination are required");
     auto buffer = session.engine->GetAovRenderBuffer(TfToken(name));
-    require(buffer, "AOV is not available in this frame", ErrorKind::Unsupported);
+    require(buffer, color ? "Renderer did not expose its color buffer" : "AOV is not available in this frame",
+            color ? ErrorKind::Sdk : ErrorKind::Unsupported);
     require(buffer->GetWidth() == unsigned(session.width) &&
             buffer->GetHeight() == unsigned(session.height) && buffer->GetDepth() == 1,
             "Renderer returned a different AOV extent", ErrorKind::InvalidData);
     const auto format = buffer->GetFormat();
+    if (color) require(format == HdFormatFloat32Vec4 || format == HdFormatFloat16Vec4 ||
+                       format == HdFormatUNorm8Vec4, "Unsupported renderer color format", ErrorKind::Unsupported);
     const auto channels = HdGetComponentCount(format);
     const auto source_type = HdGetComponentFormat(format);
+    if constexpr (std::is_same_v<T, int32_t>) {
+        // Metal's multisample integer resolve can corrupt ID bits. Do not
+        // truncate or reinterpret the result: require a single-sample AOV.
+        require(session.hgi->GetAPIName().GetString() != "Metal" || !buffer->IsMultiSampled(),
+                "Metal integer AOVs require HDX_MSAA_SAMPLE_COUNT=1 before process startup",
+                ErrorKind::Unsupported);
+    }
     const auto component_bytes = source_type == HdFormatFloat16 ? 2 :
         (source_type == HdFormatUNorm8 || source_type == HdFormatSNorm8) ? 1 : 4;
     const bool convertible = std::is_same_v<T, float> &&
@@ -221,20 +255,34 @@ template<class T> void read_typed_aov(RenderSessionOwner &session, const char *n
     require(dst >= src ? dst - src >= source_bytes : src - dst >= output_bytes,
             "AOV output aliases renderer storage");
     if constexpr (std::is_same_v<T, float>) {
+        auto copy = [&](auto component_at) {
+            if (color) {
+                for (int64_t i = 0; i < count; ++i)
+                    require(std::isfinite(component_at(i)), "Renderer returned a nonfinite color component", ErrorKind::InvalidData);
+            }
+            for (int64_t i = 0; i < count; ++i) output[i] = component_at(i);
+        };
         if (source_type == HdFormatFloat16) {
-            for (int64_t i = 0; i < count; ++i) output[i] = float(static_cast<const GfHalf *>(data)[i]);
+            copy([&](int64_t i) { return float(static_cast<const GfHalf *>(data)[i]); });
             return;
         }
         if (source_type == HdFormatUNorm8) {
-            for (int64_t i = 0; i < count; ++i) output[i] = float(static_cast<const uint8_t *>(data)[i]) / 255.0f;
+            copy([&](int64_t i) { return float(static_cast<const uint8_t *>(data)[i]) / 255.0f; });
             return;
         }
         if (source_type == HdFormatSNorm8) {
-            for (int64_t i = 0; i < count; ++i) output[i] = std::max(-1.0f, float(static_cast<const int8_t *>(data)[i]) / 127.0f);
+            copy([&](int64_t i) { return std::max(-1.0f, float(static_cast<const int8_t *>(data)[i]) / 127.0f); });
+            return;
+        }
+        if (color) {
+            copy([&](int64_t i) { return static_cast<const float *>(data)[i]; });
             return;
         }
     }
     std::memcpy(output, data, size_t(output_bytes));
+}
+void read_pixels(RenderSessionOwner &session, float *output, int64_t count) {
+    read_typed_aov(session, "color", HdFormatFloat32, output, count, true);
 }
 std::unique_ptr<ImageOwner> capture_image(RenderSessionOwner &session) {
     require(session.has_frame, "Render a frame before readback");
@@ -265,7 +313,7 @@ USDM_IMAGE_API int64_t usdm_render_session_text(uint64_t h, int32_t field, char 
         std::string text;
         if (field == 0) text = session.hgi->GetAPIName().GetString();
         else if (field == 1) text = session.engine->GetCurrentRendererId().GetString();
-        else for (const auto &aov : session.engine->GetRendererAovs())
+        else for (const auto &aov : exposed_aovs(session))
             text += aov.GetString() + "\n";
         const auto needed = int64_t(text.size()) + 1;
         if (size) {
@@ -280,7 +328,25 @@ USDM_IMAGE_API uint64_t usdm_render_session_open(uint64_t stage, const char *ren
     return image_owned([&] { return open_session(stage, renderer, width, height); });
 }
 USDM_IMAGE_API void usdm_render_session_close(uint64_t h) noexcept {
-    delete reinterpret_cast<RenderSessionOwner *>(h);
+    auto *session = reinterpret_cast<RenderSessionOwner *>(h);
+    if (!session) return;
+    if (on_main_thread()) {
+        drain_pending_close();
+        delete session;
+    } else {
+        auto *head = pending_close.load(std::memory_order_relaxed);
+        do { session->pending_next = head; }
+        while (!pending_close.compare_exchange_weak(head, session,
+                                                     std::memory_order_release,
+                                                     std::memory_order_relaxed));
+    }
+}
+USDM_IMAGE_API int32_t usdm_render_session_try_close(uint64_t h) noexcept {
+    return image_error.protect([&] {
+        require(on_main_thread(), "Render sessions must be closed on the main thread");
+        usdm_render_session_close(h);
+        return int32_t(0);
+    }, int32_t(-1));
 }
 USDM_IMAGE_API int32_t usdm_render_session_render(uint64_t h, const char *camera,
         double time, int32_t default_time, int32_t iterations, int32_t lighting) noexcept {
@@ -305,6 +371,35 @@ USDM_IMAGE_API int32_t usdm_render_session_info(uint64_t h, uint64_t *info, int6
         return int32_t(0);
     }, int32_t(-1));
 }
+USDM_IMAGE_API int32_t usdm_render_session_calibration(uint64_t h,double *output,int64_t count) noexcept {
+    return image_protect([&] {
+        auto &s=session_owner(h); require(s.has_frame,"Render a frame before reading calibration");
+        require(output&&count==38,"Invalid calibration extent");
+        require(std::isfinite(s.meters_per_unit)&&s.meters_per_unit>0,"Invalid stage distance units",ErrorKind::InvalidData);
+        for(int row=0;row<4;++row) for(int col=0;col<4;++col) {output[row*4+col]=s.view[row][col]; output[16+row*4+col]=s.projection[row][col];}
+        output[32]=s.meters_per_unit;output[33]=s.near_plane;output[34]=s.far_plane;output[35]=s.perspective?1:0;
+        output[36]=s.width;output[37]=s.height;
+        return int32_t(0);
+    },int32_t(-1));
+}
+USDM_IMAGE_API int32_t usdm_render_session_texture(uint64_t h,const char *name,uint64_t *output,int64_t count) noexcept {
+    return image_protect([&] {
+        auto &s=session_owner(h); require(s.has_frame,"Render a frame before reading a texture");
+        require(name&&*name&&output&&count==7,"Invalid texture query");
+        auto texture=s.engine->GetAovTexture(TfToken(name));
+        if (!texture) {
+            auto *buffer=s.engine->GetAovRenderBuffer(TfToken(name));
+            require(buffer,"Renderer did not expose an AOV buffer",ErrorKind::Unsupported);
+            auto resource=buffer->GetResource(false);
+            if(resource.IsHolding<HgiTextureHandle>()) texture=resource.UncheckedGet<HgiTextureHandle>();
+        }
+        require(bool(texture),"Renderer did not expose a GPU texture",ErrorKind::Unsupported);
+        const auto *resource=texture.Get(); const auto &desc=resource->GetDescriptor();
+        auto raw=resource->GetRawResource(); require(raw!=0,"Renderer did not expose a native resource",ErrorKind::Unsupported);
+        output[0]=raw;output[1]=desc.dimensions[0];output[2]=desc.dimensions[1];output[3]=desc.dimensions[2];output[4]=uint64_t(desc.format);output[5]=uint64_t(desc.sampleCount);output[6]=resource->GetByteSizeOfResource();
+        return int32_t(0);
+    },int32_t(-1));
+}
 USDM_IMAGE_API uint64_t usdm_render_session_readback(uint64_t h) noexcept {
     return image_owned([&] { return capture_image(session_owner(h)); });
 }
@@ -320,7 +415,7 @@ USDM_IMAGE_API int32_t usdm_render_session_aovs(uint64_t h, const char *names) n
         session.has_frame = false;
         session.converged = false;
         require(names && *names, "At least one AOV name is required");
-        const auto available = session.engine->GetRendererAovs();
+        const auto available = exposed_aovs(session);
         std::istringstream input(names);
         TfTokenVector selected;
         std::string name;
@@ -368,6 +463,30 @@ USDM_IMAGE_API int32_t usdm_render_session_int_aov(uint64_t h, const char *name,
         read_typed_aov(session_owner(h), name, HdFormatInt32, output, count);
         return int32_t(0);
     }, int32_t(-1));
+}
+USDM_IMAGE_API int64_t usdm_render_session_decode_id(uint64_t h, int32_t prim_id,
+        int32_t instance_id, char *out, int64_t capacity, int64_t *index) noexcept {
+    return image_protect([&] {
+        auto &session = session_owner(h);
+        require(session.has_frame, "Render a frame before decoding IDs");
+        require(prim_id >= 0 && instance_id >= -1 && index && capacity >= 0,
+                "Invalid renderer ID query");
+        SdfPath prim, instancer;
+        int instance_index = -1;
+        require(session.engine->DecodeIntersection(prim_id, instance_id, &prim,
+                    &instancer, &instance_index) && !prim.IsEmpty(),
+                "Renderer ID has no corresponding prim", ErrorKind::NotFound);
+        auto p = prim.GetString();
+        auto i = instancer.GetString();
+        const auto needed = int64_t(p.size() + i.size() + 2);
+        if (capacity) {
+            require(out && capacity >= needed, "Renderer ID buffer is too small");
+            std::memcpy(out, p.c_str(), p.size() + 1);
+            std::memcpy(out + p.size() + 1, i.c_str(), i.size() + 1);
+        }
+        *index = instance_index;
+        return needed;
+    }, int64_t(-1));
 }
 USDM_IMAGE_API uint64_t usdm_image_render(uint64_t stage_handle, const char *camera,
         const char *renderer, int32_t width, int32_t height, double time,

@@ -27,10 +27,52 @@ def main() raises:
     assert_equal(session.aov_info("depth").channels, 1)
     assert_equal(session.aov_info("primId").component_type, "int32")
     session.read_float_aov_into("depth", MutSpan(depth))
+    if len(argv()) > 2 and argv()[2] == "reject-msaa":
+        assert_equal(session.backend(), "Metal")
+        var msaa_rejected = False
+        try:
+            session.read_int_aov_into("primId", MutSpan(ids))
+        except e:
+            assert_equal(e.kind, UsdErrorKind.unsupported)
+            msaa_rejected = True
+        assert_true(msaa_rejected)
+        for id in ids:
+            assert_equal(id, -99)
+        print("PASS Metal MSAA integer output rejected before writes")
+        return
     session.read_int_aov_into("primId", MutSpan(ids))
     var center = 32 * 96 + 30
     assert_true(isfinite(depth[center]) and depth[center] != depth[0])
     assert_true(ids[center] != ids[0])
+    var hit = session.decode_id(ids[center])
+    assert_equal(hit.prim_path, "/Cube")
+    var calibration = session.calibration()
+    assert_equal(calibration.width, 96)
+    assert_equal(calibration.height, 64)
+    assert_true(
+        abs(calibration.fx - 160) < 1e-8 and abs(calibration.fy - 160) < 1e-8
+    )
+    assert_equal(calibration.cx, 48)
+    assert_equal(calibration.cy, 32)
+    var metric = List[Float32](length=96 * 64, fill=-99)
+    session.read_metric_depth_into(MutSpan(metric))
+    assert_true(abs(metric[center] - 4.5) < 0.001)
+    assert_true(not isfinite(metric[0]) and metric[0] > 0)
+    var segmentation = session.read_segmentation()
+    assert_equal(segmentation.labels[0], -1)
+    assert_equal(
+        segmentation.hits[Int(segmentation.labels[center])].prim_path, "/Cube"
+    )
+    _texture(session)
+    if session.backend() == "Metal":
+        assert_equal(ids[0], -1)
+    var background_rejected = False
+    try:
+        _ = session.decode_id(-1)
+    except e:
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+        background_rejected = True
+    assert_true(background_rejected)
     var color = session.readback()
     assert_true(color.pixels()[4 * center + 3] > 0.5)
     if "Neye" in selected:
@@ -58,11 +100,28 @@ def main() raises:
         rejected = True
     assert_true(rejected)
     assert_equal(short[0], -99)
+    var stale = session.texture_view("color")
     session.configure_aovs([String("color")])
+    var stale_rejected = False
+    try:
+        _ = stale.unsafe_native_handle()
+    except e:
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+        stale_rejected = True
+    assert_true(stale_rejected)
     rejected = False
     try:
         session.read_int_aov_into("primId", MutSpan(ids))
     except:
         rejected = True
     assert_true(rejected)
+    session.close()
+    session.close()
     print("PASS typed depth/primID AOVs and error boundaries")
+
+
+def _texture(session: RenderSession) raises:
+    var texture = session.texture_view("color")
+    assert_equal(texture.width, 96)
+    assert_equal(texture.height, 64)
+    assert_true(texture.unsafe_native_handle() != 0)

@@ -4,6 +4,10 @@
 from .errors import UsdError, UsdErrorKind
 from .stage import MeshData, MeshSnapshot, Stage, TimeCode, sdk_version
 from .values import Vector3, Quaternion, TransformData
+from .geometry import transform_points_into
+from .mesh_batch import MeshBatch
+from .articulation import ArticulationSnapshot
+from .physics_snapshot import PhysicsSnapshot, PhysicsDescriptor
 from .physics import (
     BodyData,
     MassData,
@@ -22,6 +26,7 @@ from .physics import (
     read_distance_joint,
     read_axis_limit,
     read_physics_scene,
+    resolve_physics_scene,
     read_collision,
     physics_inventory,
     read_body,
@@ -72,7 +77,7 @@ from .composition import (
     register_plugins,
 )
 
-from .schema import SchemaSnapshot, schema_properties
+from .schema import SchemaSnapshot, SchemaBatch, schema_properties
 from .scene import (
     visibility,
     purpose,
@@ -86,9 +91,15 @@ from .scene import (
     skinning_transforms,
     skinned_points,
 )
-from .assets import AssetDependency, dependencies, export_usdz
+from .assets import AssetBatch, AssetDependency, dependencies, export_usdz
 
-from .snapshots import ChangeSet, poll_changes, SceneSnapshot
+from .snapshots import (
+    ChangeSet,
+    poll_changes,
+    SceneSnapshot,
+    SceneUpdate,
+    RuntimeSceneCache,
+)
 
 from .scene import collection_members
 from .clips import clip_sets, clip_set, set_clip_set, clear_clip_set
@@ -101,6 +112,8 @@ from .resolver import ResolverContext
 
 from .authoring import (
     AttributeEdit,
+    LocalMatrixEdit,
+    set_local_matrices,
     override_prim,
     create_class_prim,
     set_active,
@@ -127,7 +140,13 @@ from .validation import (
     validate_stage,
 )
 from .splines import Spline, SplineKnot, SplineExtrapolation, SplineLoop
-from .catalog import SchemaTypeInfo, schema_types
+from .catalog import (
+    SchemaTypeInfo,
+    SchemaPropertyInfo,
+    schema_types,
+    schema_definition,
+    schema_fallback,
+)
 from .composition import (
     set_reference_opinions,
     set_payload_opinions,

@@ -1,6 +1,5 @@
 """Verify real USD semantics, C ABI boundaries and a precompiled consumer."""
 
-from config import pins
 import ctypes
 import hashlib
 import json
@@ -12,14 +11,16 @@ import tempfile
 from pathlib import Path
 
 from build import BUILD, ROOT, build, require_compile, require_rejection
-from check_api import check as check_api
-from evidence import SCOPE, source_hash
-from information_checks import check_information
-from expansion_checks import check as check_expansion
-from maturity_checks import check as check_maturity
 from catalog_check import check as check_catalog
-from spline_check import check as check_splines
+from check_api import check as check_api
+from config import pins
+from evidence import SCOPE, source_hash
+from expansion_checks import check as check_expansion
+from information_checks import check_information
+from maturity_checks import check as check_maturity
+from physics_snapshot_check import check as check_physics_snapshot
 from pxr import Usd, UsdGeom
+from spline_check import check as check_splines
 from value_checks import check_graphics, check_values
 
 
@@ -91,6 +92,20 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
     lib.usdm_mesh_close.restype = None
     lib.usdm_mesh_data.argtypes = [handle, i32]
     lib.usdm_mesh_data.restype = handle
+    lib.usdm_mesh_batch_open.argtypes = [
+        handle,
+        text,
+        ctypes.c_double,
+        i32,
+        i32,
+        i32,
+        i32,
+    ]
+    lib.usdm_mesh_batch_open.restype = handle
+    lib.usdm_mesh_batch_info.argtypes = [handle, ctypes.POINTER(handle), i64]
+    lib.usdm_mesh_batch_info.restype = i32
+    lib.usdm_mesh_batch_close.argtypes = [handle]
+    lib.usdm_mesh_batch_close.restype = None
     lib.usdm_error_kind.restype = i32
     stage = lib.usdm_stage_open(str(fixture).encode(), 0)
     assert stage
@@ -119,6 +134,17 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
             assert ctypes.c_float.from_address(address).value == 0
         finally:
             lib.usdm_mesh_close(snapshot)
+        batch = lib.usdm_mesh_batch_open(stage, b"/", 0, 1, 1, 1, 0)
+        assert batch
+        try:
+            metadata = (handle * 24)(*([123] * 24))
+            assert lib.usdm_mesh_batch_info(batch, metadata, 23) == -1
+            assert list(metadata) == [123] * 24
+            assert lib.usdm_mesh_batch_info(batch, None, 24) == -1
+            assert lib.usdm_mesh_batch_info(batch, metadata, 24) == 0
+            assert metadata[1] == 9 and metadata[3] == 1 and metadata[5] == 3
+        finally:
+            lib.usdm_mesh_batch_close(batch)
     finally:
         lib.usdm_stage_close(stage)
     invalid = directory / "invalid.usda"
@@ -222,6 +248,9 @@ def main() -> None:
             "array_escape",
             "array_move",
             "spline_copy",
+            "mesh_batch_escape",
+            "articulation_escape",
+            "asset_batch_escape",
         ):
             require_rejection(
                 ROOT / f"tests/reject_{name}.mojo",
@@ -284,7 +313,37 @@ def main() -> None:
             ],
             check=True,
         )
+        require_compile(
+            ROOT / "tests/geometry_kernels.mojo",
+            directory / "geometry-kernels",
+            packages,
+        )
+        subprocess.run([str(directory / "geometry-kernels"), str(fixture)], check=True)
+        require_compile(
+            ROOT / "tests/scene_batches.mojo", directory / "scene-batches", packages
+        )
+        subprocess.run(
+            [
+                str(directory / "scene-batches"),
+                str(ROOT / "tests/fixtures/runtime_instances.usda"),
+                str(ROOT / "tests/fixtures/batched_scene.usda"),
+            ],
+            check=True,
+        )
         value_report = check_values(directory, require_compile, ROOT, packages, library)
+        physics_snapshot_report = check_physics_snapshot(
+            ROOT, directory, require_compile, packages
+        )
+        require_compile(
+            ROOT / "tests/runtime_cache.mojo", directory / "runtime-cache", packages
+        )
+        subprocess.run(
+            [
+                str(directory / "runtime-cache"),
+                str(ROOT / "tests/fixtures/runtime_instances.usda"),
+            ],
+            check=True,
+        )
         graphics_report = check_graphics(directory, require_compile, ROOT, packages)
         information_report = check_information(
             directory, require_compile, ROOT, packages
@@ -299,6 +358,7 @@ def main() -> None:
         "status": "passed",
         "api": api_report,
         "typed_values": value_report,
+        "physics_snapshot": physics_snapshot_report,
         "graphics": graphics_report,
         "general_information": information_report,
         "scene_expansion": expansion_report,

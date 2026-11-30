@@ -4,10 +4,11 @@ import ctypes
 import json
 import subprocess
 from pathlib import Path
-from pxr import Ar, Sdf, Usd, Tf
+
 from build import BUILD, ROOT, build, require_compile
 from evidence import source_hash
 from generate import generate
+from pxr import Ar, Sdf, Tf, Usd
 from value_checks import samples
 
 
@@ -138,17 +139,27 @@ def check(directory, compiler, imports, bridge):
         assert actual == wanted, (actual, wanted)
     registry = Usd.SchemaRegistry()
     schemas = {}
+    property_info = {}
+    property_meta = {}
     for line in raw.splitlines():
         fields = line.split("\t")
         if fields[0] == "SCHEMA":
             schemas[fields[1]] = {"kind": fields[2], "properties": []}
         if fields[0] == "PROPERTY":
             schemas[fields[1]]["properties"].append(fields[2])
+        if fields[0] == "PROPERTY_INFO":
+            key = tuple(fields[1:3])
+            assert key not in property_info
+            property_info[key] = fields[3:]
+        if fields[0] == "PROPERTY_META":
+            property_meta.setdefault(tuple(fields[1:3]), []).append(fields[3])
     expected_schemas = {
         str(registry.GetSchemaTypeName(t))
         for t in Tf.Type.Find(Usd.SchemaBase).GetAllDerivedTypes()
     } - {""}
     assert set(schemas) == expected_schemas
+    support = {row[0]: row[4] for row in rows}
+    checked_properties = set()
     for name, row in schemas.items():
         definition = None
         for kind, method in [
@@ -161,9 +172,34 @@ def check(directory, compiler, imports, bridge):
                 assert row["kind"] == kind and row["properties"] == list(
                     definition.GetPropertyNames()
                 )
+                for prop_name in row["properties"]:
+                    key = (name, prop_name)
+                    prop = definition.GetPropertyDefinition(prop_name)
+                    attr = definition.GetAttributeDefinition(prop_name)
+                    typename = str(attr.GetTypeName()) if attr else ""
+                    wanted = [
+                        "attribute" if attr else "relationship",
+                        typename,
+                        str(attr.GetTypeName().role) if attr else "",
+                        "uniform"
+                        if prop.GetVariability() == Sdf.VariabilityUniform
+                        else "varying",
+                        "1" if attr and attr.GetFallbackValue() is not None else "0",
+                        support.get(typename, "0"),
+                    ]
+                    assert property_info[key] == wanted, (
+                        key,
+                        property_info[key],
+                        wanted,
+                    )
+                    assert sorted(property_meta.get(key, [])) == sorted(
+                        prop.ListMetadataFields()
+                    ), key
+                    checked_properties.add(key)
                 break
         if not definition:
             assert row == {"kind": "unapplied", "properties": []}
+    assert checked_properties == set(property_info)
     comparisons = 0
 
     def asset_contents(value):
@@ -176,24 +212,30 @@ def check(directory, compiler, imports, bridge):
             return bytes(asset.GetBuffer())
         return [asset_contents(item) for item in value]
 
+    def equivalent(actual, expected, compare_assets):
+        return (
+            asset_contents(actual) == asset_contents(expected)
+            if compare_assets
+            else actual == expected
+        )
+
     for filename in (output, ascii_output, package_output):
         after = Usd.Stage.Open(str(filename))
         for a in p.GetAuthoredAttributes():
             b = after.GetPrimAtPath("/Types").GetAttribute(a.GetName())
             assert b.GetTypeName() == a.GetTypeName(), a.GetName()
 
-            def equivalent(actual, expected):
-                if (
-                    a.GetTypeName().scalarType.type == Sdf.ValueTypeNames.Asset.type
-                    and filename != output
-                ):
-                    return asset_contents(actual) == asset_contents(expected)
-                return actual == expected
-
-            assert equivalent(b.Get(), a.Get(1)), (filename, a.GetName())
+            compare_assets = (
+                a.GetTypeName().scalarType.type == Sdf.ValueTypeNames.Asset.type
+                and filename != output
+            )
+            assert equivalent(b.Get(), a.Get(1), compare_assets), (
+                filename,
+                a.GetName(),
+            )
             assert b.GetTimeSamples() == [1, 3, 5], a.GetName()
             for time in (0, 1, 1.5, 2, 2.5, 3, 4, 4.5, 5, 6):
-                assert equivalent(b.Get(time), a.Get(time)), (
+                assert equivalent(b.Get(time), a.Get(time), compare_assets), (
                     filename,
                     a.GetName(),
                     time,
@@ -209,6 +251,7 @@ def check(directory, compiler, imports, bridge):
         "persisted_sample_comparisons": comparisons,
         "formats": ["usda", "usdc", "usdz"],
         "schema_definitions": schemas,
+        "schema_property_comparisons": len(checked_properties),
         "non_value_markers": [r["name"] for r in catalog if not r["value_roundtrip"]],
         "types": catalog,
     }

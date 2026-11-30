@@ -2,8 +2,18 @@
 # SPDX-License-Identifier: MIT
 """Internal owning C ABI buffers and error transfer."""
 from std.ffi import c_int, external_call
+from std.collections import Array, ImmSpan
+from std.memory import Pointer
 from .errors import UsdError, UsdErrorKind
 from .value import Value
+
+
+def _nonempty_lines(text: String) -> List[String]:
+    var result = List[String]()
+    for line in text.split("\n"):
+        if line.byte_length():
+            result.append(String(line))
+    return result^
 
 
 def _c_bytes(value: String) raises UsdError -> List[UInt8]:
@@ -41,6 +51,34 @@ def _error() -> UsdError:
 def _check(status: Int64) raises UsdError:
     if status < 0:
         raise _error()
+
+
+def _packed_metadata[
+    n: Int, info_symbol: String, close_symbol: String
+](handle: UInt64) raises UsdError -> Array[UInt64, n]:
+    if not handle:
+        raise _error()
+    var info = Array[UInt64, n]()
+    if (
+        external_call[info_symbol, c_int](handle, info.unsafe_ptr(), Int64(n))
+        < 0
+    ):
+        var failure = _error()
+        external_call[close_symbol, NoneType](handle)
+        raise failure^
+    return info^
+
+
+def _unsafe_packed_view[
+    dtype: DType, n: Int, origin: ImmOrigin
+](info: Array[UInt64, n], index: Int) -> ImmSpan[Scalar[dtype], origin]:
+    # Callers must supply the origin of the native allocation's owner, not info.
+    return ImmSpan(
+        unsafe_ptr=Pointer[Scalar[dtype], origin](
+            unsafe_from_address=Int(info[2 * index])
+        ),
+        length=Int(info[2 * index + 1]),
+    )
 
 
 struct _ValueOwner(Movable):
@@ -85,9 +123,11 @@ struct _StringsOwner(Movable):
         for value in values:
             var data = _c_bytes(String(value))
             _check(
-                Int64(external_call["usdm_strings_append", c_int](
-                    owner.handle, data.unsafe_ptr()
-                ))
+                Int64(
+                    external_call["usdm_strings_append", c_int](
+                        owner.handle, data.unsafe_ptr()
+                    )
+                )
             )
         self.handle = owner.handle
         owner.handle = 0

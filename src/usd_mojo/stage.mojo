@@ -17,6 +17,7 @@ from ._bridge import (
     _take_strings,
     _make_value,
     _StringsOwner,
+    _nonempty_lines,
 )
 from std.collections import Array, ImmSpan, MutSpan
 from std.memory import Pointer
@@ -671,23 +672,13 @@ struct Stage(Movable):
 
     def prim_paths(self) raises UsdError -> List[String]:
         """Active, defined, loaded, non-abstract prims; instances unexpanded."""
-        var result = List[String]()
-        var lines = self._text(0).split("\n")
-        for line in lines:
-            if line.byte_length():
-                result.append(String(line))
-        return result^
+        return _nonempty_lines(self._text(0))
 
     def prim_type(self, var path: String) raises UsdError -> String:
         return self._text(1, path)
 
     def applied_schemas(self, var path: String) raises UsdError -> List[String]:
-        var result = List[String]()
-        var lines = self._text(5, path).split("\n")
-        for line in lines:
-            if line.byte_length():
-                result.append(String(line))
-        return result^
+        return _nonempty_lines(self._text(5, path))
 
     def has_schema(
         self, var path: String, name: String
@@ -701,23 +692,13 @@ struct Stage(Movable):
     def relationship_names(
         self, var path: String
     ) raises UsdError -> List[String]:
-        var result = List[String]()
-        var lines = self._text(6, path).split("\n")
-        for line in lines:
-            if line.byte_length():
-                result.append(String(line))
-        return result^
+        return _nonempty_lines(self._text(6, path))
 
     def relationship_targets(
         self, var path: String, var name: String
     ) raises UsdError -> List[String]:
         """Composed and forwarded targets, owning their path strings."""
-        var result = List[String]()
-        var lines = self._text(7, path, name).split("\n")
-        for line in lines:
-            if line.byte_length():
-                result.append(String(line))
-        return result^
+        return _nonempty_lines(self._text(7, path, name))
 
     def physics_material_path(self, var path: String) raises UsdError -> String:
         """Resolve inherited physics-purpose material binding through the SDK.
@@ -902,12 +883,7 @@ struct Stage(Movable):
 
     def attribute_names(self, var path: String) raises UsdError -> List[String]:
         """Composed attributes including schema fallback properties."""
-        var result = List[String]()
-        var lines = self._text(2, path).split("\n")
-        for line in lines:
-            if line.byte_length():
-                result.append(String(line))
-        return result^
+        return _nonempty_lines(self._text(2, path))
 
     def read_text(
         self, var path: String, var name: String, time: TimeCode = .default
@@ -1121,6 +1097,55 @@ struct Stage(Movable):
         """
         return MeshSnapshot(self, path, time)
 
+    def bake_mesh(
+        self, path: String, level: Int, time: TimeCode = .default
+    ) raises UsdError -> MeshSnapshot:
+        """Bake uniform OpenSubdiv geometry to local-space triangles.
+
+        Levels 1..6; Catmull-Clark, Loop and bilinear. Does not bake primvars.
+        """
+        if level < 1 or level > 6:
+            raise UsdError(.invalid_argument, "Subdivision level must be 1..6")
+        return MeshSnapshot(self, path, time, subdivision_level=level)
+
+    def world_transforms_into(
+        self,
+        paths: List[String],
+        output: MutSpan[Float64, _],
+        time: TimeCode = .default,
+    ) raises UsdError:
+        """Evaluate ordered local-to-world matrices with one SDK transform cache.
+        """
+        _validate_time(time)
+        if len(output) % 16 or len(output) // 16 != len(paths):
+            raise UsdError(
+                .invalid_argument, "World transform output extent mismatch"
+            )
+        var names = _StringsOwner(paths)
+        _check(
+            Int64(
+                external_call["usdm_world_transforms", c_int](
+                    self._handle,
+                    names.handle,
+                    time.value,
+                    c_int(time.is_default),
+                    output.unsafe_ptr(),
+                    Int64(len(output)),
+                )
+            )
+        )
+
+    def world_transforms(
+        self, paths: List[String], time: TimeCode = .default
+    ) raises UsdError -> List[Float64]:
+        """Return packed row-major local-to-world matrices in input path order.
+        """
+        if len(paths) > 9223372036854775807 // 16:
+            raise UsdError(.invalid_argument, "World transform extent overflow")
+        var output = List[Float64](length=len(paths) * 16, fill=0)
+        self.world_transforms_into(paths, MutSpan(output), time)
+        return output^
+
     def mesh(
         self, var path: String, time: TimeCode = .default
     ) raises UsdError -> MeshData:
@@ -1150,6 +1175,16 @@ struct MeshSnapshot(Movable):
     def __init__(
         out self, stage: Stage, path: String, time: TimeCode = .default
     ) raises UsdError:
+        self = Self(stage, path, time, subdivision_level=0)
+
+    def __init__(
+        out self,
+        stage: Stage,
+        path: String,
+        time: TimeCode = .default,
+        *,
+        subdivision_level: Int,
+    ) raises UsdError:
         self._handle = 0
         self._point_components = 0
         self._counts = 0
@@ -1159,12 +1194,23 @@ struct MeshSnapshot(Movable):
         self._indices_address = 0
         _validate_time(time)
         var bytes = _c_bytes(path)
-        self._handle = external_call["usdm_mesh_snapshot", UInt64](
-            stage._handle,
-            bytes.unsafe_ptr(),
-            time.value,
-            c_int(time.is_default),
-        )
+        if subdivision_level < 0 or subdivision_level > 6:
+            raise UsdError(.invalid_argument, "Subdivision level must be 0..6")
+        if subdivision_level:
+            self._handle = external_call["usdm_mesh_bake", UInt64](
+                stage._handle,
+                bytes.unsafe_ptr(),
+                time.value,
+                c_int(time.is_default),
+                c_int(subdivision_level),
+            )
+        else:
+            self._handle = external_call["usdm_mesh_snapshot", UInt64](
+                stage._handle,
+                bytes.unsafe_ptr(),
+                time.value,
+                c_int(time.is_default),
+            )
         if not self._handle:
             raise _error()
         var metadata = Array[UInt64, 6]()

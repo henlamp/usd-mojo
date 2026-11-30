@@ -3,7 +3,8 @@
 """Capabilities of the linked SDK, including explicit unsupported marker types."""
 from std.ffi import external_call
 from .errors import UsdError
-from ._bridge import _take_strings
+from ._bridge import _c_bytes, _take_strings, _take_value, _nonempty_lines
+from .value import Value
 
 
 @fieldwise_init
@@ -48,9 +49,62 @@ def schema_types() raises UsdError -> List[SchemaTypeInfo]:
         raise UsdError(.internal, "Invalid schema catalog")
     var result = List[SchemaTypeInfo](capacity=len(fields) // 3)
     for i in range(0, len(fields), 3):
-        var names = List[String]()
-        for name in fields[i + 2].split("\n"):
-            if name.byte_length() > 0:
-                names.append(String(name))
-        result.append(SchemaTypeInfo(fields[i], fields[i + 1], names^))
+        result.append(
+            SchemaTypeInfo(
+                fields[i], fields[i + 1], _nonempty_lines(fields[i + 2])
+            )
+        )
     return result^
+
+
+@fieldwise_init
+struct SchemaPropertyInfo(Copyable):
+    """Property definition from the linked SDK, not an application-side table.
+    """
+
+    var name: String
+    var kind: String
+    var value_type: String
+    var role: String
+    var variability: String
+    var has_fallback: Bool
+    var value_supported: Bool
+    var metadata_keys: List[String]
+
+
+def schema_definition(name: String) raises UsdError -> List[SchemaPropertyInfo]:
+    """Describe all properties of a concrete, abstract or applied API schema."""
+    var n = _c_bytes(name)
+    var fields = _take_strings(
+        external_call["usdm_schema_property_info", UInt64](n.unsafe_ptr())
+    )
+    if len(fields) % 8:
+        raise UsdError(.internal, "Invalid schema property catalog")
+    var result = List[SchemaPropertyInfo](capacity=len(fields) // 8)
+    for i in range(0, len(fields), 8):
+        result.append(
+            SchemaPropertyInfo(
+                fields[i],
+                fields[i + 1],
+                fields[i + 2],
+                fields[i + 3],
+                fields[i + 4],
+                fields[i + 5] == "1",
+                fields[i + 6] == "1",
+                _nonempty_lines(fields[i + 7]),
+            )
+        )
+    return result^
+
+
+def schema_fallback(
+    name: String, property_name: String
+) raises UsdError -> Value:
+    """Return a schema attribute's registered fallback; absent values raise."""
+    var n = _c_bytes(name)
+    var p = _c_bytes(property_name)
+    return _take_value(
+        external_call["usdm_schema_fallback", UInt64](
+            n.unsafe_ptr(), p.unsafe_ptr()
+        )
+    )

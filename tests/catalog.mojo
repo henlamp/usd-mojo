@@ -2,7 +2,16 @@
 # SPDX-License-Identifier: MIT
 from std.sys import argv
 from std.testing import assert_equal, assert_true
-from usd_mojo import Stage, TimeCode, Value, export_usdz, value_types, schema_types
+from usd_mojo import (
+    Stage,
+    TimeCode,
+    Value,
+    export_usdz,
+    value_types,
+    schema_types,
+    schema_definition,
+    schema_fallback,
+)
 
 
 def same(a: Value, b: Value) raises:
@@ -60,10 +69,54 @@ def main() raises:
         print(String("SCHEMA\t", schema.name, "\t", schema.kind))
         for property in schema.properties:
             print(String("PROPERTY\t", schema.name, "\t", property))
+        if schema.kind != "unapplied":
+            var definitions = schema_definition(schema.name)
+            assert_equal(len(definitions), len(schema.properties))
+            for i in range(len(definitions)):
+                var info = definitions[i].copy()
+                assert_equal(info.name, schema.properties[i])
+                print(
+                    String(
+                        "PROPERTY_INFO\t",
+                        schema.name,
+                        "\t",
+                        info.name,
+                        "\t",
+                        info.kind,
+                        "\t",
+                        info.value_type,
+                        "\t",
+                        info.role,
+                        "\t",
+                        info.variability,
+                        "\t",
+                        Int(info.has_fallback),
+                        "\t",
+                        Int(info.value_supported),
+                    )
+                )
+                for key in info.metadata_keys:
+                    print(
+                        String(
+                            "PROPERTY_META\t",
+                            schema.name,
+                            "\t",
+                            info.name,
+                            "\t",
+                            key,
+                        )
+                    )
+                if info.has_fallback and info.value_supported:
+                    var fallback = schema_fallback(schema.name, info.name)
+                    assert_equal(fallback.type_name, info.value_type)
+    assert_equal(schema_fallback("Cube", "size").numbers[0], Float64(2))
     output.save()
     output.export(args[3])
     export_usdz(output, args[4])
     for i in range(len(types)):
         if types[i].readable_writable:
             var name = String("v", i)
-            same(output.read_value("/Types", name), source.read_value("/Types", name, TimeCode.at(1)))
+            same(
+                output.read_value("/Types", name),
+                source.read_value("/Types", name, TimeCode.at(1)),
+            )

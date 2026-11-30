@@ -58,7 +58,7 @@ Flattened exports and frozen snapshots reject unregistered metadata that the SDK
 would discard. Register its schema plugin before opening, or use `Layer.export`
 to retain the original opinions. A population mask may exclude unrelated objects.
 
-## Version 0.2 additions
+## Scene operations
 
 | Area | API and semantics |
 | --- | --- |
@@ -82,6 +82,17 @@ additions do not claim feature parity with every SDK class or plugin.
 Keep stages open across runtime updates and reuse a frozen snapshot until its
 description changes. Capturing a new `SceneSnapshot` performs CPU-side SDK
 flattening; it is not an incremental update or an allocation-free operation.
+`RuntimeSceneCache` instead retains the stage and packed world matrices. Apply a
+`ChangeSet` with `apply_changes` or use `refresh`. Each cache tracks its own
+generation; polling the stage does not remove its retained change history.
+If history was discarded after overflow, a lagging cache rebuilds.
+Changed subtrees, animation time and material consumers produce dirty prim paths;
+topology resync or notice overflow rebuilds the cache. Refresh mesh/schema data
+only for dirty paths. With instance proxies enabled, `geometry_sources()` maps
+mesh instances to shared prototype keys valid until a topology rebuild.
+`set_local_matrices` authors complete local affine matrices in the current edit
+target using a dedicated stronger matrix op; weaker ops and reset-stack flags
+are preserved.
 
 ### Authoring and numeric streaming
 
@@ -126,19 +137,38 @@ working-set traversal of physics scenes, bodies, colliders, articulation roots
 and joint paths, retaining USD stage units. It does not load payloads or flatten
 instances by default. `read_physics_scene` and `read_collision` provide typed
 scene gravity, collision flags, approximation and bound physics material.
+`read_physics_scene` preserves USD gravity sentinels; `resolve_physics_scene`
+normalizes the direction and resolves defaults (negative up axis and terrestrial
+gravity scaled by metersPerUnit).
 The fixed/revolute/prismatic reader remains compatible. Use `read_joint_frame`,
 `read_spherical_joint`, `read_distance_joint` and `read_axis_limit` for common
 frames, break limits, cone/distance limits and D6 axes. Unknown joint types are
 listed separately rather than silently converted into supported constraints.
+`PhysicsSnapshot` uses the official SDK physics parser once at default time.
+`descriptors`, `field_names`, `value` and `links` expose resolved object frames,
+shape parameters, articulated bodies/joints, drives, collision groups and
+filtered pairs. Validity is explicit; invalid descriptors have no fields.
+Authored mass fields are retained without solver-specific mass derivation.
+Snapshot identity is prim path plus descriptor kind, not an engine index.
+
+`ArticulationSnapshot(physics, path)` turns a valid articulation into a rooted
+forest. Body and joint arrays retain USD units; missing numeric fields are NaN.
+There are seven joint DOF slots (distance, translation XYZ, rotation XYZ), with
+separate spherical cone limits. The world endpoint is −1, not a rigid body row.
+Mass values are not derived by a solver.
 
 ### Catalogs and splines
 
 `value_types()` lists the linked SDK's registered names, roles and array/view
 capabilities. `schema_types()` lists registered schemas and their property names.
+`schema_definition(name)` describes property kinds, value types, roles, variability,
+fallback availability, value support and metadata keys directly from the SDK.
+`schema_fallback(schema, property)` reads a registered fallback without creating
+a stage or prim. `SchemaBatch(stage, paths, time)` captures ordered composed
+prim schemas in one native traversal; `snapshot(index)` owns its data independently.
 The generated value dispatch is checked by `tools/generate.py --check`. Opaque
-and group markers have no generic component representation; the catalog records
-this explicitly. Path expressions retain their SDK expression text, including
-relative paths and expression references.
+and group markers have no generic component representation. Path expressions
+retain SDK text, including relative paths and expression references.
 
 `Spline(type_name="double", curve="bezier")` owns a Ts spline.
 `Spline(stage, path, attribute)` captures a resolved spline; `Spline(other)`
@@ -148,6 +178,42 @@ for Float16/32 knot storage. Extrapolation, loop settings and knot metadata are
 retained. `author(stage, path, name)` uses the current mapped edit target and USD
 unit/time conventions. USDA/USDC output can require a newer crate format for
 splines and timecode-valued splines; the SDK chooses that format.
+
+### Geometry and assets
+
+`Stage.world_transforms_into(paths, output, time)` shares an SDK transform cache
+across the requested prims. `world_transforms` allocates the same packed output.
+`transform_points_into(points, matrix, output)` applies a USD row-vector affine
+matrix to packed Float32 XYZ points using native SIMD Float64 arithmetic.
+
+`MeshBatch(stage, root, time)` owns unique mesh geometry, local topology and
+world matrices in traversal order. `geometry_indices()` maps instance paths
+to geometry sources; offset arrays count elements, not scalar components.
+`include_surface_data=True` adds flattened authored normals and `st` UVs with
+per-source interpolation and offset arrays. `parallel=True` opts into SDK
+read-only mesh extraction. Borrowed spans cannot outlive their owner.
+`Stage.bake_mesh(path, level, time)` uses uniform OpenSubdiv refinement (levels
+1–6, Catmull-Clark, Loop or bilinear) and produces local-space triangles with
+crease, corner and hole tags respected. It does not bake primvars or compute
+an exact limit surface or a collision approximation.
+
+`AssetBatch(stage, paths, byte_budget=..., parallel=True)` resolves explicit
+paths relative to the root layer within its resolver context, deduplicates raw
+buffers and lends byte spans. It does not recursively traverse or decode assets.
+
+### Optional MAX acceleration
+
+The optional `usd_mojo_max` source module (`accelerators/` in the archive,
+`share/usd-mojo/accelerators/` in Conda) uses MAX Core with the matching Mojo
+compiler. Add that directory to the consumer's import path. `pack_affine32`
+explicitly converts a USD affine matrix to twelve Float32 coefficients;
+`transform_points_into(ctx, points, coefficients, output)` accepts device
+buffers and enqueues the transform without host copies. The core remains
+independent of MAX.
+`DeviceSceneBuffers(ctx, batch)` and `DeviceArticulationBuffers(ctx, articulation)`
+upload the typed arrays to MAX buffers; Float64 world matrices narrow explicitly
+to Float32. `update_transforms_from(stage, time)` reuses both host and device
+matrix storage and does not recapture meshes. Rebuild after topology changes.
 
 ### Validation
 
@@ -171,10 +237,20 @@ Use `examples/validate_scene.mojo` for a failing exit status when errors are fou
 `configure_aovs(names)` selects outputs for subsequent renders and invalidates
 the previous frame. `aov_info(name)` reports extent, channel count and native
 component format. Use `read_float_aov_into` for floating-point/normalized-byte
-outputs and `read_int_aov_into` for exact Int32 IDs. Render outputs retain the
+outputs and `read_int_aov_into` for exact Int32 IDs. `decode_id(prim_id, instance_id)`
+resolves IDs from the current frame to the prim and instancer paths and instance
+index. IDs are renderer-local, not persistent scene identifiers. Render outputs retain the
 renderer convention: `depth` is clip-space depth, not a metric distance map;
 Storm's `Neye` is an encoded camera-space normal. Unsupported outputs fail
 explicitly; no implicit substitute or CPU fallback is performed.
+`calibration()` exposes frame view/projection, viewport intrinsics (bottom-left
+raster convention) and distance units. `read_metric_depth_into` converts the
+qualified Storm depth convention to axial metres, with +inf background and
+NaN invalid samples. `read_segmentation(instances=True)` returns per-pixel
+labels and a unique prim/instancer/index table using Storm's instanceId AOV.
+On Metal, integer AOVs require `HDX_MSAA_SAMPLE_COUNT=1` before process startup
+because multisample integer resolves can return incorrect IDs. Multisampled
+integer readback is rejected before writing the destination.
 
 `from usd_mojo.imaging import RenderSession, RenderImage, renderer_plugins` uses
 an opt-in native library, built with `USD_MOJO_IMAGING=ON`.
@@ -187,6 +263,8 @@ without retaining its pointer. A failed render invalidates readback until the ne
 successful render. Session size is fixed; viewport fitting preserves vertical
 aperture and conforms horizontal framing to the output aspect ratio. Use and
 destroy sessions on the main thread; concurrent stage edits or rendering are unsupported.
+Call `close()` before removing the graphics context. A misplaced off-thread
+destructor defers GPU cleanup until the next main-thread session operation.
 Additional camera-space clipping planes follow the selected camera and time.
 SDK rendering warnings raise an error, including shader fallback and missing textures.
 
@@ -202,9 +280,16 @@ var pixels = image.pixels()
 API. Images own linear Float32 RGBA and lend `ImmSpan` views tied to their lifetime.
 Later renders do not mutate earlier images. Readback maps/synchronizes the renderer
 buffer and copies/converts its data; borrowing an image adds no further copy.
-Channels and row order are retained without display color conversion. There is no
-window presentation or shared GPU-texture handle. The default core package does
-not link Hydra, OpenGL or a platform GPU backend.
+Channels and row order are retained without display color conversion.
+`texture_view(name)` borrows an exposed Hgi GPU texture without mapping it.
+The unsafe native handle is backend-specific, checked against frame validity,
+and requires the caller's GPU synchronization and resource-lifetime discipline;
+it is not a portable MAX DeviceBuffer. The core package does not link Hydra
+or a platform GPU backend.
+`render_rgbd_batch_into(cameras, rgba, depth, time)` reuses one Storm session,
+returns per-camera calibration and convergence, and writes ordered RGBA and
+metric depth into exact-sized caller storage. Rendering is sequential on the
+main thread; if a later camera fails, earlier slices may already be written.
 Linux applications must supply a current OpenGL 4.5+ context. For local tests,
 `USD_MOJO_TEST_GL_CONTEXT=1` builds and preloads the registered SDK shared context.
 The helper is not installed or required by the core library.

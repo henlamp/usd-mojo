@@ -2,10 +2,16 @@
 
 ## 0.3.0 (unreleased)
 
-- Batched physics inventory with typed scene gravity and collision data, plus
-  optional instance-proxy traversal. Unsupported joint types are reported separately.
-- Typed spherical, distance and multi-axis joint limits and common joint frames.
-- Optional Hydra AOV discovery, multi-output selection and typed float/ID readback.
+- SDK physics inventory and descriptors, gravity defaults, collision topology,
+  joint frames, limits, drives and rooted articulation arrays.
+- Schema registry definitions, typed fallbacks and resolved schema batches.
+- Batched transform evaluation and authoring; generation-tracked invalidation
+  for independent runtime caches, with full rebuild after history overflow.
+- Instance-aware mesh batches with indexed normals and UVs, parallel capture,
+  OpenSubdiv triangle baking and bounded asset preloading.
+- CPU Float64 SIMD transforms and optional MAX Float32 device-buffer owners.
+- Optional Hydra AOV selection, typed readback and ID decoding, metric depth,
+  segmentation, borrowed textures and multi-camera RGB-D with calibration.
 
 ## 0.2.0 — 2026-11-06
 

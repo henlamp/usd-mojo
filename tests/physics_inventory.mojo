@@ -7,6 +7,7 @@ from usd_mojo import (
     physics_inventory,
     read_collision,
     read_physics_scene,
+    resolve_physics_scene,
     read_spherical_joint,
     read_distance_joint,
     read_axis_limit,
@@ -48,6 +49,14 @@ def main() raises:
     assert_equal(ball.cone_angle0, 35)
     assert_equal(ball.cone_angle1, 50)
     assert_equal(ball.frame.break_force, 123)
+    assert_equal(ball.frame.body1, "/World/Instance/Link")
+    var fallback = resolve_physics_scene(instances, "/DefaultGravity")
+    assert_equal(fallback.gravity_direction.y, -1)
+    assert_true(abs(fallback.gravity_magnitude - 980.665) < 0.0001)
+    var explicit = resolve_physics_scene(instances, "/ExplicitGravity")
+    assert_true(abs(explicit.gravity_direction.y + 0.6) < 1.0e-10)
+    assert_true(abs(explicit.gravity_direction.z - 0.8) < 1.0e-10)
+    assert_equal(explicit.gravity_magnitude, 12)
     var distance = read_distance_joint(instances, "/Robot/Distance")
     assert_equal(distance.minimum, 2)
     assert_equal(distance.maximum, 5)

@@ -2,6 +2,8 @@
   "api_version": "0.3",
   "exports": [
     "ArraySnapshot",
+    "ArticulationSnapshot",
+    "AssetBatch",
     "AssetDependency",
     "AssetPathData",
     "AttributeEdit",
@@ -19,22 +21,30 @@
     "Layer",
     "LayerOffset",
     "LoadRule",
+    "LocalMatrixEdit",
     "MassData",
     "MaterialData",
+    "MeshBatch",
     "MeshData",
     "MeshSnapshot",
     "Metadata",
     "NamespaceCheck",
     "NamespaceEditor",
+    "PhysicsDescriptor",
     "PhysicsInventory",
     "PhysicsSceneData",
+    "PhysicsSnapshot",
     "PrimArc",
     "PrimInfo",
     "PrimvarData",
     "PrimvarInfo",
     "Quaternion",
     "ResolverContext",
+    "RuntimeSceneCache",
     "SceneSnapshot",
+    "SceneUpdate",
+    "SchemaBatch",
+    "SchemaPropertyInfo",
     "SchemaSnapshot",
     "SchemaTypeInfo",
     "ShaderConnection",
@@ -107,7 +117,10 @@
     "remove_prim",
     "remove_property_opinion",
     "rename_prim",
+    "resolve_physics_scene",
     "save_layers",
+    "schema_definition",
+    "schema_fallback",
     "schema_properties",
     "schema_types",
     "sdk_version",
@@ -118,6 +131,7 @@
     "set_inherit_opinions",
     "set_layer_field",
     "set_load_rules",
+    "set_local_matrices",
     "set_metadata",
     "set_payload_opinions",
     "set_population_mask",
@@ -129,6 +143,7 @@
     "skeleton_joints",
     "skinned_points",
     "skinning_transforms",
+    "transform_points_into",
     "validate_stage",
     "validator_names",
     "value_types",
@@ -164,6 +179,113 @@
     "arrays.set_array": [
       "def set_array[ dtype: DType ]( mut stage: Stage, path: String, name: String, type_name: String, values: ImmSpan[Scalar[dtype], _], time: TimeCode = .default, ) raises UsdError"
     ],
+    "articulation.ArticulationSnapshot": [
+      "struct ArticulationSnapshot(Movable)"
+    ],
+    "articulation.ArticulationSnapshot.__deinit__": [
+      "def __deinit__(deinit self)"
+    ],
+    "articulation.ArticulationSnapshot.__init__": [
+      "def __init__( out self, physics: PhysicsSnapshot, path: String ) raises UsdError",
+      "def __init__(out self, *, deinit move: Self)"
+    ],
+    "articulation.ArticulationSnapshot.angular_velocities": [
+      "def angular_velocities(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.axes": [
+      "def axes(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.bodies": [
+      "def bodies(self) raises UsdError -> List[String]"
+    ],
+    "articulation.ArticulationSnapshot.body0": [
+      "def body0(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.body1": [
+      "def body1(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.centers_of_mass": [
+      "def centers_of_mass(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.cone_enabled": [
+      "def cone_enabled(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.cone_limits": [
+      "def cone_limits(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.densities": [
+      "def densities(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.diagonal_inertias": [
+      "def diagonal_inertias(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.distance_enabled": [
+      "def distance_enabled(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.drive_acceleration": [
+      "def drive_acceleration(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.drive_enabled": [
+      "def drive_enabled(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.drives": [
+      "def drives(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.joint_kinds": [
+      "def joint_kinds(self) raises UsdError -> List[String]"
+    ],
+    "articulation.ArticulationSnapshot.joint_orientations": [
+      "def joint_orientations(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.joint_positions": [
+      "def joint_positions(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.joints": [
+      "def joints(self) raises UsdError -> List[String]"
+    ],
+    "articulation.ArticulationSnapshot.limit_enabled": [
+      "def limit_enabled(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.limits": [
+      "def limits(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.linear_velocities": [
+      "def linear_velocities(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.masses": [
+      "def masses(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.orientations": [
+      "def orientations(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.parent_joints": [
+      "def parent_joints(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.parents": [
+      "def parents(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.positions": [
+      "def positions(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "articulation.ArticulationSnapshot.principal_axes": [
+      "def principal_axes(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "assets.AssetBatch": [
+      "struct AssetBatch(Movable)"
+    ],
+    "assets.AssetBatch.__deinit__": [
+      "def __deinit__(deinit self)"
+    ],
+    "assets.AssetBatch.__init__": [
+      "def __init__( out self, stage: Stage, paths: List[String], *, byte_budget: Int = 268435456, parallel: Bool = False, ) raises UsdError",
+      "def __init__(out self, *, deinit move: Self)"
+    ],
+    "assets.AssetBatch.bytes": [
+      "def bytes( self, index: Int ) raises UsdError -> ImmSpan[UInt8, origin_of(self)]"
+    ],
+    "assets.AssetBatch.resolved_paths": [
+      "def resolved_paths(self) raises UsdError -> List[String]"
+    ],
     "assets.AssetDependency": [
       "@fieldwise_init struct AssetDependency(Copyable)"
     ],
@@ -193,6 +315,18 @@
     ],
     "authoring.AttributeEdit.value": [
       "var value: Value"
+    ],
+    "authoring.LocalMatrixEdit": [
+      "@fieldwise_init struct LocalMatrixEdit(Copyable)"
+    ],
+    "authoring.LocalMatrixEdit.matrix": [
+      "var matrix: List[Float64]"
+    ],
+    "authoring.LocalMatrixEdit.path": [
+      "var path: String"
+    ],
+    "authoring.LocalMatrixEdit.time": [
+      "var time: TimeCode"
     ],
     "authoring.block_attribute": [
       "def block_attribute( mut stage: Stage, path: String, name: String ) raises UsdError"
@@ -227,11 +361,41 @@
     "authoring.set_connections": [
       "def set_connections( mut stage: Stage, path: String, name: String, sources: List[String] ) raises UsdError"
     ],
+    "authoring.set_local_matrices": [
+      "def set_local_matrices( mut stage: Stage, edits: List[LocalMatrixEdit] ) raises UsdError"
+    ],
     "authoring.set_relationship_targets": [
       "def set_relationship_targets( mut stage: Stage, path: String, name: String, targets: List[String] ) raises UsdError"
     ],
     "authoring.set_values": [
       "def set_values(mut stage: Stage, edits: List[AttributeEdit]) raises UsdError"
+    ],
+    "catalog.SchemaPropertyInfo": [
+      "@fieldwise_init struct SchemaPropertyInfo(Copyable)"
+    ],
+    "catalog.SchemaPropertyInfo.has_fallback": [
+      "var has_fallback: Bool"
+    ],
+    "catalog.SchemaPropertyInfo.kind": [
+      "var kind: String"
+    ],
+    "catalog.SchemaPropertyInfo.metadata_keys": [
+      "var metadata_keys: List[String]"
+    ],
+    "catalog.SchemaPropertyInfo.name": [
+      "var name: String"
+    ],
+    "catalog.SchemaPropertyInfo.role": [
+      "var role: String"
+    ],
+    "catalog.SchemaPropertyInfo.value_supported": [
+      "var value_supported: Bool"
+    ],
+    "catalog.SchemaPropertyInfo.value_type": [
+      "var value_type: String"
+    ],
+    "catalog.SchemaPropertyInfo.variability": [
+      "var variability: String"
     ],
     "catalog.SchemaTypeInfo": [
       "@fieldwise_init struct SchemaTypeInfo(Copyable)"
@@ -265,6 +429,12 @@
     ],
     "catalog.ValueTypeInfo.role": [
       "var role: String"
+    ],
+    "catalog.schema_definition": [
+      "def schema_definition(name: String) raises UsdError -> List[SchemaPropertyInfo]"
+    ],
+    "catalog.schema_fallback": [
+      "def schema_fallback( name: String, property_name: String ) raises UsdError -> Value"
     ],
     "catalog.schema_types": [
       "def schema_types() raises UsdError -> List[SchemaTypeInfo]"
@@ -398,6 +568,12 @@
     "errors.UsdErrorKind.write_to": [
       "def write_to(self, mut writer: Some[Writer])"
     ],
+    "geometry.body": [
+      "def body[width: Int](i: Int) {var source, var target, var m}"
+    ],
+    "geometry.transform_points_into": [
+      "def transform_points_into( points: ImmSpan[Float32, _], matrix: ImmSpan[Float64, _], output: MutSpan[Float64, _], ) raises UsdError"
+    ],
     "graphics.CameraData": [
       "@fieldwise_init struct CameraData(Copyable)"
     ],
@@ -473,6 +649,66 @@
     "imaging.AovInfo.width": [
       "var width: Int"
     ],
+    "imaging.CameraFrame": [
+      "@fieldwise_init struct CameraFrame(Copyable)"
+    ],
+    "imaging.CameraFrame.calibration": [
+      "var calibration: RenderCalibration"
+    ],
+    "imaging.CameraFrame.converged": [
+      "var converged: Bool"
+    ],
+    "imaging.RenderCalibration": [
+      "@fieldwise_init struct RenderCalibration(Copyable)"
+    ],
+    "imaging.RenderCalibration.cx": [
+      "var cx: Float64"
+    ],
+    "imaging.RenderCalibration.cy": [
+      "var cy: Float64"
+    ],
+    "imaging.RenderCalibration.far_plane": [
+      "var far_plane: Float64"
+    ],
+    "imaging.RenderCalibration.fx": [
+      "var fx: Float64"
+    ],
+    "imaging.RenderCalibration.fy": [
+      "var fy: Float64"
+    ],
+    "imaging.RenderCalibration.height": [
+      "var height: Int"
+    ],
+    "imaging.RenderCalibration.meters_per_unit": [
+      "var meters_per_unit: Float64"
+    ],
+    "imaging.RenderCalibration.near_plane": [
+      "var near_plane: Float64"
+    ],
+    "imaging.RenderCalibration.perspective": [
+      "var perspective: Bool"
+    ],
+    "imaging.RenderCalibration.projection": [
+      "var projection: List[Float64]"
+    ],
+    "imaging.RenderCalibration.view": [
+      "var view: List[Float64]"
+    ],
+    "imaging.RenderCalibration.width": [
+      "var width: Int"
+    ],
+    "imaging.RenderHit": [
+      "@fieldwise_init struct RenderHit(Copyable)"
+    ],
+    "imaging.RenderHit.instance_index": [
+      "var instance_index: Int"
+    ],
+    "imaging.RenderHit.instancer_path": [
+      "var instancer_path: String"
+    ],
+    "imaging.RenderHit.prim_path": [
+      "var prim_path: String"
+    ],
     "imaging.RenderImage": [
       "struct RenderImage(Movable)"
     ],
@@ -515,11 +751,20 @@
     "imaging.RenderSession.backend": [
       "def backend(self) raises UsdError -> String"
     ],
+    "imaging.RenderSession.calibration": [
+      "def calibration(self) raises UsdError -> RenderCalibration"
+    ],
+    "imaging.RenderSession.close": [
+      "def close(mut self) raises UsdError"
+    ],
     "imaging.RenderSession.configure_aovs": [
       "def configure_aovs(mut self, names: List[String]) raises UsdError"
     ],
     "imaging.RenderSession.converged": [
       "var converged: Bool"
+    ],
+    "imaging.RenderSession.decode_id": [
+      "def decode_id( self, prim_id: Int32, instance_id: Int32 = -1 ) raises UsdError -> RenderHit"
     ],
     "imaging.RenderSession.frame": [
       "var frame: UInt64"
@@ -536,16 +781,73 @@
     "imaging.RenderSession.read_into": [
       "def read_into(mut self, pixels: MutSpan[Float32, _]) raises UsdError"
     ],
+    "imaging.RenderSession.read_metric_depth_into": [
+      "def read_metric_depth_into( mut self, output: MutSpan[Float32, _] ) raises UsdError"
+    ],
+    "imaging.RenderSession.read_segmentation": [
+      "def read_segmentation( mut self, *, instances: Bool = False ) raises UsdError -> SegmentationFrame"
+    ],
     "imaging.RenderSession.readback": [
       "def readback(mut self) raises UsdError -> RenderImage"
     ],
     "imaging.RenderSession.render": [
       "def render( mut self, camera: String, time: TimeCode = .default, *, max_iterations: Int = 8, lighting: Bool = True, ) raises UsdError"
     ],
+    "imaging.RenderSession.render_rgbd_batch_into": [
+      "def render_rgbd_batch_into( mut self, cameras: List[String], rgba: MutSpan[Float32, _], depth: MutSpan[Float32, _], time: TimeCode = .default, *, max_iterations: Int = 8, lighting: Bool = True, ) raises UsdError -> List[CameraFrame]"
+    ],
     "imaging.RenderSession.renderer": [
       "def renderer(self) raises UsdError -> String"
     ],
+    "imaging.RenderSession.texture_view": [
+      "def texture_view( self, name: String ) raises UsdError -> RenderTextureView[origin_of(self)]"
+    ],
     "imaging.RenderSession.width": [
+      "var width: Int"
+    ],
+    "imaging.RenderTextureView": [
+      "@fieldwise_init struct RenderTextureView[origin: Origin[mut=False]](Copyable)"
+    ],
+    "imaging.RenderTextureView.backend": [
+      "var backend: String"
+    ],
+    "imaging.RenderTextureView.byte_size": [
+      "var byte_size: UInt64"
+    ],
+    "imaging.RenderTextureView.depth": [
+      "var depth: Int"
+    ],
+    "imaging.RenderTextureView.format_code": [
+      "var format_code: Int"
+    ],
+    "imaging.RenderTextureView.height": [
+      "var height: Int"
+    ],
+    "imaging.RenderTextureView.samples": [
+      "var samples: Int"
+    ],
+    "imaging.RenderTextureView.unsafe_native_handle": [
+      "def unsafe_native_handle(self) raises UsdError -> UInt64"
+    ],
+    "imaging.RenderTextureView.width": [
+      "var width: Int"
+    ],
+    "imaging.SegmentationFrame": [
+      "@fieldwise_init struct SegmentationFrame(Copyable)"
+    ],
+    "imaging.SegmentationFrame.height": [
+      "var height: Int"
+    ],
+    "imaging.SegmentationFrame.hits": [
+      "var hits: List[RenderHit]"
+    ],
+    "imaging.SegmentationFrame.includes_instances": [
+      "var includes_instances: Bool"
+    ],
+    "imaging.SegmentationFrame.labels": [
+      "var labels: List[Int32]"
+    ],
+    "imaging.SegmentationFrame.width": [
       "var width: Int"
     ],
     "imaging.renderer_plugins": [
@@ -834,6 +1136,64 @@
     ],
     "materialx.MaterialXShader.source": [
       "def source(self, stage: String = \"pixel\") raises UsdError -> String"
+    ],
+    "mesh_batch.MeshBatch": [
+      "struct MeshBatch(Movable)"
+    ],
+    "mesh_batch.MeshBatch.__deinit__": [
+      "def __deinit__(deinit self)"
+    ],
+    "mesh_batch.MeshBatch.__init__": [
+      "def __init__( out self, stage: Stage, root: String = \"/\", time: TimeCode = .default, *, include_instance_proxies: Bool = True, parallel: Bool = False, include_surface_data: Bool = False, ) raises UsdError",
+      "def __init__(out self, *, deinit move: Self)"
+    ],
+    "mesh_batch.MeshBatch.face_counts": [
+      "def face_counts(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.face_indices": [
+      "def face_indices(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.face_offsets": [
+      "def face_offsets(self) -> ImmSpan[Int64, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.geometry_indices": [
+      "def geometry_indices(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.index_offsets": [
+      "def index_offsets(self) -> ImmSpan[Int64, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.normal_interpolations": [
+      "def normal_interpolations(self) raises UsdError -> List[String]"
+    ],
+    "mesh_batch.MeshBatch.normal_offsets": [
+      "def normal_offsets(self) -> ImmSpan[Int64, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.normals": [
+      "def normals(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.paths": [
+      "def paths(self) raises UsdError -> List[String]"
+    ],
+    "mesh_batch.MeshBatch.point_offsets": [
+      "def point_offsets(self) -> ImmSpan[Int64, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.points": [
+      "def points(self) -> ImmSpan[Float32, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.sources": [
+      "def sources(self) raises UsdError -> List[String]"
+    ],
+    "mesh_batch.MeshBatch.transforms": [
+      "def transforms(self) -> ImmSpan[Float64, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.uv_interpolations": [
+      "def uv_interpolations(self) raises UsdError -> List[String]"
+    ],
+    "mesh_batch.MeshBatch.uv_offsets": [
+      "def uv_offsets(self) -> ImmSpan[Int64, origin_of(self)]"
+    ],
+    "mesh_batch.MeshBatch.uvs": [
+      "def uvs(self) -> ImmSpan[Float32, origin_of(self)]"
     ],
     "metadata.CompositionArc": [
       "struct CompositionArc(Copyable)"
@@ -1206,6 +1566,47 @@
     "physics.read_spherical_joint": [
       "def read_spherical_joint( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> SphericalJointData"
     ],
+    "physics.resolve_physics_scene": [
+      "def resolve_physics_scene( stage: Stage, path: String, time: TimeCode = .default ) raises UsdError -> PhysicsSceneData"
+    ],
+    "physics_snapshot.PhysicsDescriptor": [
+      "@fieldwise_init struct PhysicsDescriptor(Copyable)"
+    ],
+    "physics_snapshot.PhysicsDescriptor.kind": [
+      "var kind: String"
+    ],
+    "physics_snapshot.PhysicsDescriptor.path": [
+      "var path: String"
+    ],
+    "physics_snapshot.PhysicsDescriptor.valid": [
+      "var valid: Bool"
+    ],
+    "physics_snapshot.PhysicsSnapshot": [
+      "struct PhysicsSnapshot(Movable)"
+    ],
+    "physics_snapshot.PhysicsSnapshot.__deinit__": [
+      "def __deinit__(deinit self)"
+    ],
+    "physics_snapshot.PhysicsSnapshot.__init__": [
+      "def __init__( out self, stage: Stage, include_paths: List[String], exclude_paths: List[String], ) raises UsdError",
+      "def __init__(out self, *, deinit move: Self)",
+      "def __init__(out self, stage: Stage) raises UsdError"
+    ],
+    "physics_snapshot.PhysicsSnapshot.descriptors": [
+      "def descriptors(self) raises UsdError -> List[PhysicsDescriptor]"
+    ],
+    "physics_snapshot.PhysicsSnapshot.field_names": [
+      "def field_names(self, index: Int) raises UsdError -> List[String]"
+    ],
+    "physics_snapshot.PhysicsSnapshot.link_names": [
+      "def link_names(self, index: Int) raises UsdError -> List[String]"
+    ],
+    "physics_snapshot.PhysicsSnapshot.links": [
+      "def links(self, index: Int, name: String) raises UsdError -> List[String]"
+    ],
+    "physics_snapshot.PhysicsSnapshot.value": [
+      "def value(self, index: Int, name: String) raises UsdError -> Value"
+    ],
     "resolver.ResolverContext": [
       "struct ResolverContext(Movable)"
     ],
@@ -1253,6 +1654,25 @@
     "scene.world_bounds": [
       "def world_bounds( stage: Stage, path: String, time: TimeCode = .default, *, purposes: List[String] = [String(\"default\")], ) raises UsdError -> Value"
     ],
+    "schema.SchemaBatch": [
+      "struct SchemaBatch(Movable, Sized)"
+    ],
+    "schema.SchemaBatch.__deinit__": [
+      "def __deinit__(deinit self)"
+    ],
+    "schema.SchemaBatch.__init__": [
+      "def __init__( out self, stage: Stage, paths: List[String], time: TimeCode = .default ) raises UsdError",
+      "def __init__(out self, *, deinit move: Self)"
+    ],
+    "schema.SchemaBatch.paths": [
+      "def paths(self) raises UsdError -> List[String]"
+    ],
+    "schema.SchemaBatch.snapshot": [
+      "def snapshot(self, index: Int) raises UsdError -> SchemaSnapshot"
+    ],
+    "schema.SchemaBatch.types": [
+      "def types(self) raises UsdError -> List[String]"
+    ],
     "schema.SchemaSnapshot": [
       "struct SchemaSnapshot(Movable)"
     ],
@@ -1261,7 +1681,8 @@
     ],
     "schema.SchemaSnapshot.__init__": [
       "def __init__( out self, stage: Stage, path: String, time: TimeCode = .default ) raises UsdError",
-      "def __init__(out self, *, deinit move: Self)"
+      "def __init__(out self, *, deinit move: Self)",
+      "def __init__(out self, batch: SchemaBatch, index: Int) raises UsdError"
     ],
     "schema.SchemaSnapshot.attributes": [
       "def attributes(self) raises UsdError -> List[String]"
@@ -1323,6 +1744,34 @@
     "snapshots.ChangeSet.resynced": [
       "var resynced: List[String]"
     ],
+    "snapshots.RuntimeSceneCache": [
+      "struct RuntimeSceneCache(Movable)"
+    ],
+    "snapshots.RuntimeSceneCache.__deinit__": [
+      "def __deinit__(deinit self)"
+    ],
+    "snapshots.RuntimeSceneCache.__init__": [
+      "def __init__( out self, stage: Stage, time: TimeCode = .default, *, include_instance_proxies: Bool = False, ) raises UsdError",
+      "def __init__(out self, *, deinit move: Self)"
+    ],
+    "snapshots.RuntimeSceneCache.apply_changes": [
+      "def apply_changes( mut self, stage: Stage, changes: ChangeSet, time: TimeCode = .default ) raises UsdError -> SceneUpdate"
+    ],
+    "snapshots.RuntimeSceneCache.geometry_sources": [
+      "def geometry_sources(self) raises UsdError -> List[String]"
+    ],
+    "snapshots.RuntimeSceneCache.paths": [
+      "def paths(self) raises UsdError -> List[String]"
+    ],
+    "snapshots.RuntimeSceneCache.refresh": [
+      "def refresh( mut self, mut stage: Stage, time: TimeCode = .default ) raises UsdError -> SceneUpdate"
+    ],
+    "snapshots.RuntimeSceneCache.transforms": [
+      "def transforms(self) -> ImmSpan[Float64, origin_of(self)]"
+    ],
+    "snapshots.RuntimeSceneCache.types": [
+      "def types(self) raises UsdError -> List[String]"
+    ],
     "snapshots.SceneSnapshot": [
       "struct SceneSnapshot(Movable)"
     ],
@@ -1353,6 +1802,18 @@
     ],
     "snapshots.SceneSnapshot.value": [
       "def value( self, path: String, name: String, time: TimeCode = .default ) raises UsdError -> Value"
+    ],
+    "snapshots.SceneUpdate": [
+      "@fieldwise_init struct SceneUpdate(Copyable)"
+    ],
+    "snapshots.SceneUpdate.dirty_prims": [
+      "var dirty_prims: List[String]"
+    ],
+    "snapshots.SceneUpdate.generation": [
+      "var generation: UInt64"
+    ],
+    "snapshots.SceneUpdate.rebuilt": [
+      "var rebuilt: Bool"
     ],
     "snapshots.poll_changes": [
       "def poll_changes(mut stage: Stage) raises UsdError -> ChangeSet"
@@ -1503,6 +1964,7 @@
     ],
     "stage.MeshSnapshot.__init__": [
       "def __init__( out self, stage: Stage, path: String, time: TimeCode = .default ) raises UsdError",
+      "def __init__( out self, stage: Stage, path: String, time: TimeCode = .default, *, subdivision_level: Int, ) raises UsdError",
       "def __init__(out self, *, deinit move: Self)"
     ],
     "stage.MeshSnapshot.copy_into": [
@@ -1567,6 +2029,9 @@
     ],
     "stage.Stage.attribute_type": [
       "def attribute_type( self, path: String, name: String ) raises UsdError -> String"
+    ],
+    "stage.Stage.bake_mesh": [
+      "def bake_mesh( self, path: String, level: Int, time: TimeCode = .default ) raises UsdError -> MeshSnapshot"
     ],
     "stage.Stage.clear_relationship_targets": [
       "def clear_relationship_targets( mut self, var path: String, var name: String ) raises UsdError"
@@ -1759,6 +2224,12 @@
     ],
     "stage.Stage.world_transform": [
       "def world_transform( self, var path: String, time: TimeCode = .default ) raises UsdError -> List[Float64]"
+    ],
+    "stage.Stage.world_transforms": [
+      "def world_transforms( self, paths: List[String], time: TimeCode = .default ) raises UsdError -> List[Float64]"
+    ],
+    "stage.Stage.world_transforms_into": [
+      "def world_transforms_into( self, paths: List[String], output: MutSpan[Float64, _], time: TimeCode = .default, ) raises UsdError"
     ],
     "stage.TimeCode": [
       "@fieldwise_init struct TimeCode(ImplicitlyCopyable)"

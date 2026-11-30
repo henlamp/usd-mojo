@@ -21,14 +21,32 @@ ChangeOwner &change_owner(uint64_t h) {
     return *reinterpret_cast<ChangeOwner *>(h);
 }
 }
+USDM_API int32_t usdm_world_transforms(uint64_t h, uint64_t paths, double t, int32_t d, double *output, int64_t count) noexcept {
+    return protect([&] {
+        const auto &names = strings_owner(paths).values;
+        require(count >= 0 && count % 16 == 0 && uint64_t(count / 16) == names.size() && (output || count == 0),
+                "World transform output extent mismatch");
+        UsdGeomXformCache cache(time_code(t,d));
+        std::vector<GfMatrix4d> matrices;
+        matrices.reserve(names.size());
+        for (const auto &name : names) matrices.push_back(cache.GetLocalToWorldTransform(prim(h,name.c_str())));
+        for (size_t i=0; i<matrices.size(); ++i)
+            copy_matrix(output + i * 16, matrices[i]);
+        return int32_t(0);
+    }, int32_t(-1));
+}
 USDM_API uint64_t usdm_changes(uint64_t h) noexcept {
     return protect_owned([&] {
         auto &s = owner(h);
         auto result = std::make_unique<ChangeOwner>();
         result->generation = s.generation;
-        result->all_dirty = s.all_dirty;
-        for (const auto &p : s.resynced) result->resynced.push_back(p.GetString());
-        for (const auto &p : s.changed) result->changed.push_back(p.GetString());
+        result->all_dirty = s.history_lost(s.polled_generation);
+        if (!result->all_dirty && s.generation > s.polled_generation) {
+            for (const auto &[path, generation] : s.resynced)
+                if (generation > s.polled_generation) result->resynced.push_back(path.GetString());
+            for (const auto &[path, generation] : s.changed)
+                if (generation > s.polled_generation) result->changed.push_back(path.GetString());
+        }
         return result;
     });
 }
@@ -36,7 +54,7 @@ USDM_API void usdm_changes_close(uint64_t h) noexcept { delete reinterpret_cast<
 USDM_API int32_t usdm_changes_ack(uint64_t h) noexcept {
     return protect([&] {
         auto &s = owner(h);
-        s.resynced.clear(); s.changed.clear(); s.all_dirty = false;
+        s.polled_generation = s.generation;
         return int32_t(0);
     }, int32_t(-1));
 }

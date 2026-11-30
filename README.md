@@ -31,21 +31,14 @@ pixi run usd-mojo-build example.mojo -o example
 pixi run ./example
 ```
 
-Published 0.1.0 packages target Mojo 1.1.0, OpenUSD 26.08 and macOS ARM64.
-Version 0.2.0 is available through modular-community on macOS ARM64 and Linux
-x86-64; downloadable packages are on [Releases](https://github.com/henlamp/usd-mojo/releases/tag/v0.2.0).
-Pixi installs the SDK and CPython library; the Mojo API makes no Python
-calls. Version 0.2.0 uses Mojo 1.2.0; the pinned 1.2.0.dev2026100905
-snapshot remains an additional compatibility target.
-Version 0.2.0 adds Linux x86-64 alongside macOS ARM64, layer/edit-target APIs,
-metadata/schema snapshots, working-set controls, splines, skeleton evaluation,
-USDZ export and optional Hydra/MaterialX rendering.
-[Validation](docs/VALIDATION.md) records tested sources, platforms and packages.
+Version 0.2.0 uses Mojo 1.2.0 and OpenUSD 26.08 on macOS ARM64 and Linux
+x86-64. Packages are also available on [Releases](https://github.com/henlamp/usd-mojo/releases/tag/v0.2.0).
+The SDK is a native dependency; the Mojo API makes no Python calls.
+Development 0.3.0 extends schema introspection, batched snapshots, physics and Hydra.
 
-Stages are move-only and cannot be accessed concurrently. Units, matrices and
-time codes retain USD conventions. Physics execution and subdivision evaluation
-belong to the application's backends. Referenced assets and plugins
-use the SDK resolver; scenes are not sandboxed.
+Stages are move-only and cannot be accessed concurrently. Values retain USD units
+and conventions. Physics execution is outside the library; subdivision baking
+uses OpenSubdiv. The SDK resolves assets and plugins; scenes are not sandboxed.
 
 [API](docs/API.md) · [Compatibility](docs/COMPATIBILITY.md) ·
 [Checks](docs/VALIDATION.md) · [Benchmarks](docs/BENCHMARKS.md).

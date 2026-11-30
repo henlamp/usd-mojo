@@ -19,6 +19,7 @@ def Xform "Robot" (
         float physics:coneAngle0Limit = 35
         float physics:coneAngle1Limit = 50
         float physics:breakForce = 123
+        rel physics:body1 = </Robot/Link>
     }
     def PhysicsDistanceJoint "Distance"
     {
@@ -44,4 +45,12 @@ def Xform "World"
         active = false
         prepend apiSchemas = ["PhysicsCollisionAPI"]
     ) {}
+}
+
+def PhysicsScene "DefaultGravity" {}
+
+def PhysicsScene "ExplicitGravity"
+{
+    vector3f physics:gravityDirection = (0, -3, 4)
+    float physics:gravityMagnitude = 12
 }

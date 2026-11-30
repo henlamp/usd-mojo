@@ -9,6 +9,16 @@ bool supported_value_type(const TfType &base) {
 #undef USDM_VALUE_TYPE
     return false;
 }
+const UsdPrimDefinition &registered_definition(const char *name) {
+    require(name && *name, "Schema name is required");
+    const auto &registry = UsdSchemaRegistry::GetInstance();
+    const TfToken token(name);
+    const auto *definition = registry.FindConcretePrimDefinition(token);
+    if (!definition) definition = registry.FindAppliedAPIPrimDefinition(token);
+    if (!definition) definition = registry.FindAbstractPrimDefinition(token);
+    require(definition, "Schema has no registered prim definition", ErrorKind::NotFound);
+    return *definition;
+}
 } // namespace
 USDM_API uint64_t usdm_value_types() noexcept {
     return protect_owned([] {
@@ -76,5 +86,44 @@ USDM_API uint64_t usdm_schema_types() noexcept {
                                   {entry.first, entry.second.first, names});
         }
         return result;
+    });
+}
+USDM_API uint64_t usdm_schema_property_info(const char *name) noexcept {
+    return protect_owned([&] {
+        const auto &definition = registered_definition(name);
+        auto result = std::make_unique<StringsOwner>();
+        for (const auto &property_name : definition.GetPropertyNames()) {
+            auto property = definition.GetPropertyDefinition(property_name);
+            require(bool(property), "Invalid SDK schema property", ErrorKind::Internal);
+            auto attribute = definition.GetAttributeDefinition(property_name);
+            SdfValueTypeName type;
+            VtValue fallback;
+            bool has_fallback = false, supported = false;
+            if (attribute) {
+                type = attribute.GetTypeName();
+                has_fallback = attribute.GetFallbackValue(&fallback);
+                supported = bool(type) && supported_value_type(type.GetScalarType().GetType());
+            }
+            std::string metadata;
+            for (const auto &key : property.ListMetadataFields()) metadata += key.GetString() + "\n";
+            result->values.insert(result->values.end(), {
+                property_name.GetString(), attribute ? "attribute" : "relationship",
+                type ? type.GetAsToken().GetString() : "",
+                type ? type.GetRole().GetString() : "",
+                property.GetVariability() == SdfVariabilityUniform ? "uniform" : "varying",
+                has_fallback ? "1" : "0", supported ? "1" : "0",
+                metadata});
+        }
+        return result;
+    });
+}
+USDM_API uint64_t usdm_schema_fallback(const char *name, const char *property) noexcept {
+    return protect_owned([&] {
+        require(property && *property, "Property name is required");
+        auto attribute = registered_definition(name).GetAttributeDefinition(TfToken(property));
+        require(bool(attribute), "Schema attribute is not registered", ErrorKind::NotFound);
+        VtValue value;
+        require(attribute.GetFallbackValue(&value), "Schema attribute has no fallback", ErrorKind::NotFound);
+        return domain_value(value, attribute.GetTypeNameToken().GetString());
     });
 }

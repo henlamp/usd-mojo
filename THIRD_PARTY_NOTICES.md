@@ -17,6 +17,11 @@ in compiled packages, including notices relevant to SDK headers. See the upstrea
 `LICENSE.txt` and `NOTICE.txt`. Distributors bundling that
 SDK must retain its license and dependency notices.
 
+Uniform subdivision baking also dynamically links OpenSubdiv 3.7.0 (TOST 1.0):
+https://github.com/PixarAnimationStudios/OpenSubdiv/tree/v3_7_0
+OpenSubdiv binaries are external; unmodified upstream license and notices are
+retained under `licenses/` and in packages.
+
 Mojo 1.2.0, Mojo 1.2.0.dev2026100905 and the development environment have their own dependency terms.
 The Mojo API performs no Python calls. The Conda SDK requires its matching
 CPython shared library at runtime. Python also runs build tools and independent

@@ -1,0 +1,87 @@
+#usda 1.0
+(
+    metersPerUnit = 1
+    kilogramsPerUnit = 1
+)
+def Xform "Robot"
+{
+    def Xform "Base" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsArticulationRootAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 3
+        float3 physics:diagonalInertia = (1, 2, 3)
+        point3f physics:centerOfMass = (0.1, 0.2, 0.3)
+        quatf physics:principalAxes = (1, 0, 0, 0)
+    }
+    def Xform "Arm" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 2
+    }
+    def PhysicsRevoluteJoint "Hinge" (
+        prepend apiSchemas = ["PhysicsDriveAPI:angular"]
+    )
+    {
+        rel physics:body0 = </Robot/Base>
+        rel physics:body1 = </Robot/Arm>
+        uniform token physics:axis = "Y"
+        float physics:lowerLimit = -30
+        float physics:upperLimit = 60
+        float drive:angular:physics:stiffness = 25
+        float drive:angular:physics:damping = 4
+    }
+}
+def Mesh "Patch"
+{
+    point3f[] points = [(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0)]
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    uniform token subdivisionScheme = "catmullClark"
+    uniform token interpolateBoundary = "edgeAndCorner"
+}
+def Xform "FixedRobot"
+{
+    def Xform "Base" (prepend apiSchemas = ["PhysicsRigidBodyAPI"]) {}
+    def Xform "Arm" (prepend apiSchemas = ["PhysicsRigidBodyAPI"]) {}
+    def PhysicsFixedJoint "WorldJoint" (prepend apiSchemas = ["PhysicsArticulationRootAPI"])
+    {
+        rel physics:body1 = </FixedRobot/Base>
+    }
+    def PhysicsSphericalJoint "Ball"
+    {
+        rel physics:body0 = </FixedRobot/Base>
+        rel physics:body1 = </FixedRobot/Arm>
+        uniform token physics:axis = "Z"
+        float physics:coneAngle0Limit = 25
+        float physics:coneAngle1Limit = 45
+    }
+}
+def Mesh "LoopPatch"
+{
+    point3f[] points = [(0,0,0),(2,0,0),(0,2,0)]
+    int[] faceVertexCounts = [3]
+    int[] faceVertexIndices = [0,1,2]
+    uniform token subdivisionScheme = "loop"
+    uniform token interpolateBoundary = "edgeAndCorner"
+}
+def Mesh "BilinearHole"
+{
+    point3f[] points = [(0,0,0),(1,0,0),(2,0,0),(0,1,0),(1,1,0),(2,1,0)]
+    int[] faceVertexCounts = [4,4]
+    int[] faceVertexIndices = [0,1,4,3,1,2,5,4]
+    int[] holeIndices = [1]
+    uniform token subdivisionScheme = "bilinear"
+}
+def Mesh "Crease"
+{
+    point3f[] points = [(0,0,1),(1,0,0),(2,0,1),(0,1,1),(1,1,0),(2,1,1)]
+    int[] faceVertexCounts = [4,4]
+    int[] faceVertexIndices = [0,1,4,3,1,2,5,4]
+    int[] creaseIndices = [1,4]
+    int[] creaseLengths = [2]
+    float[] creaseSharpnesses = [10]
+    uniform token subdivisionScheme = "catmullClark"
+    uniform token interpolateBoundary = "edgeAndCorner"
+}

@@ -8,6 +8,7 @@ from usd_mojo import (
     TimeCode,
     Value,
     SchemaSnapshot,
+    SchemaBatch,
     schema_properties,
     visibility,
     purpose,
@@ -35,6 +36,12 @@ from usd_mojo import (
 def retained(filename: String) raises -> SchemaSnapshot:
     var stage = Stage(filename)
     return SchemaSnapshot(stage, "/World/Cube")
+
+
+def retained_batch(filename: String) raises -> SchemaSnapshot:
+    var stage = Stage(filename)
+    var batch = SchemaBatch(stage, [String("/World/Cube")])
+    return batch.snapshot(0)
 
 
 def main() raises:
@@ -67,7 +74,12 @@ def main() raises:
         graph.connections[0].source,
         String("/World/Material/Surface.outputs:surface"),
     )
-    for context in [String("unknown"), String("empty"), String("broken"), String("cycle")]:
+    for context in [
+        String("unknown"),
+        String("empty"),
+        String("broken"),
+        String("cycle"),
+    ]:
         var fallback = shader_graph(stage, "/World/Fallback", context)
         assert_true(String("/World/Fallback/surface") in fallback.nodes)
         assert_true(String("/World/Fallback/displacement") in fallback.nodes)
@@ -133,6 +145,24 @@ def main() raises:
 
     var before = poll_changes(stage)
     var frozen = SceneSnapshot(stage)
+    var batch = SchemaBatch(
+        stage,
+        [
+            String("/World/Cube"),
+            String("/World/Mesh"),
+            String("/World/Instances"),
+        ],
+    )
+    assert_equal(len(batch), 3)
+    assert_equal(batch.paths()[1], "/World/Mesh")
+    assert_equal(batch.types()[0], "Cube")
+    var invalid_batch_index = False
+    try:
+        _ = batch.snapshot(3)
+    except error:
+        assert_equal(error.kind, UsdErrorKind.invalid_argument)
+        invalid_batch_index = True
+    assert_true(invalid_batch_index)
     assert_equal(len(frozen.transforms()), len(frozen.paths()) * 16)
     stage.set_value(
         "/World/Cube", "size", Value.floating("double", [Float64(4)])
@@ -141,10 +171,12 @@ def main() raises:
     assert_true(changes.generation > before.generation)
     assert_true(len(changes.changed) + len(changes.resynced) > 0)
     assert_equal(frozen.value("/World/Cube", "size").numbers[0], Float64(2))
+    assert_equal(batch.snapshot(0).value("size").numbers[0], Float64(2))
     frozen.export(String(directory, "/frozen.usda"))
     var cleared = poll_changes(stage)
     assert_equal(len(cleared.changed) + len(cleared.resynced), 0)
     assert_equal(retained(args[1]).value("size").numbers[0], Float64(4))
+    assert_equal(retained_batch(args[1]).value("size").numbers[0], Float64(4))
     stage.set_value(
         "/World/Cube", "size", Value.floating("double", [Float64(2)])
     )

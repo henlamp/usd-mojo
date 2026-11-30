@@ -106,6 +106,29 @@ SchemaOwner &schema_owner(uint64_t h) {
     require(h != 0, "Schema snapshot is closed");
     return *reinterpret_cast<SchemaOwner *>(h);
 }
+SchemaOwner capture_schema(const UsdPrim &prim, const UsdTimeCode &time) {
+    SchemaOwner result;
+    for (const auto &a : prim.GetAttributes()) {
+        auto name = a.GetName().GetString();
+        result.names.push_back(name);
+        result.types[name] = a.GetTypeName().GetAsToken().GetString();
+        VtValue value;
+        if (a.Get(&value, time)) result.values.emplace(name, std::move(value));
+        else result.missing.push_back(name);
+        a.GetConnections(&result.connections[name]);
+    }
+    for (const auto &r : prim.GetRelationships())
+        r.GetForwardedTargets(&result.targets[r.GetName().GetString()]);
+    return result;
+}
+struct SchemaBatchOwner {
+    std::vector<std::string> paths, types;
+    std::vector<SchemaOwner> schemas;
+};
+SchemaBatchOwner &schema_batch_owner(uint64_t h) {
+    require(h != 0, "Schema batch is closed");
+    return *reinterpret_cast<SchemaBatchOwner *>(h);
+}
 std::unique_ptr<ValueOwner> domain_value(const VtValue &value, const std::string &type = {}) {
     auto result = std::make_unique<ValueOwner>();
     result->type = type.empty() ? SdfGetValueTypeNameForValue(value).GetAsToken().GetString() : type;
@@ -122,23 +145,43 @@ UsdSkelRoot skel_root(UsdPrim p) {
 }
 USDM_API uint64_t usdm_schema_snapshot(uint64_t h, const char *path, double t, int32_t d) noexcept {
     return protect_owned([&] {
-        auto result = std::make_unique<SchemaOwner>();
-        auto p = prim(h, path);
-        auto tc = time_code(t, d);
-        for (const auto &a : p.GetAttributes()) {
-            auto name = a.GetName().GetString();
-            result->names.push_back(name);
-            result->types[name] = a.GetTypeName().GetAsToken().GetString();
-            VtValue value;
-            if (a.Get(&value, tc)) result->values.emplace(name, std::move(value));
-            else result->missing.push_back(name);
-            a.GetConnections(&result->connections[name]);
-        }
-        for (const auto &r : p.GetRelationships()) {
-            auto name = r.GetName().GetString();
-            r.GetForwardedTargets(&result->targets[name]);
+        return std::make_unique<SchemaOwner>(capture_schema(prim(h, path), time_code(t,d)));
+    });
+}
+USDM_API uint64_t usdm_schema_batch(uint64_t h, uint64_t paths, double t, int32_t d) noexcept {
+    return protect_owned([&] {
+        auto result = std::make_unique<SchemaBatchOwner>();
+        const auto &names = strings_owner(paths).values;
+        const auto time = time_code(t,d);
+        result->paths.reserve(names.size());
+        result->types.reserve(names.size());
+        result->schemas.reserve(names.size());
+        for (const auto &name : names) {
+            const auto p = prim(h, name.c_str());
+            result->paths.push_back(p.GetPath().GetString());
+            result->types.push_back(p.GetTypeName().GetString());
+            result->schemas.push_back(capture_schema(p,time));
         }
         return result;
+    });
+}
+USDM_API void usdm_schema_batch_close(uint64_t h) noexcept {
+    delete reinterpret_cast<SchemaBatchOwner *>(h);
+}
+USDM_API uint64_t usdm_schema_batch_names(uint64_t h, int32_t kind) noexcept {
+    return protect_owned([&] {
+        auto &batch = schema_batch_owner(h);
+        require(kind == 0 || kind == 1, "Invalid schema batch selector");
+        auto result = std::make_unique<StringsOwner>();
+        result->values = kind == 0 ? batch.paths : batch.types;
+        return result;
+    });
+}
+USDM_API uint64_t usdm_schema_batch_item(uint64_t h, int64_t index) noexcept {
+    return protect_owned([&] {
+        auto &batch = schema_batch_owner(h);
+        require(index >= 0 && uint64_t(index) < batch.schemas.size(), "Schema batch index out of range");
+        return std::make_unique<SchemaOwner>(batch.schemas[size_t(index)]);
     });
 }
 USDM_API void usdm_schema_close(uint64_t h) noexcept { delete reinterpret_cast<SchemaOwner *>(h); }

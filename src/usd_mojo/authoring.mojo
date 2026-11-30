@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Non-destructive authoring into the current edit target, including bulk values."""
 from std.ffi import c_int, external_call
+from std.math import isfinite
 from .stage import Stage, TimeCode, _validate_time
 from .value import Value
 from .errors import UsdError
@@ -20,6 +21,66 @@ struct AttributeEdit(Copyable):
     var name: String
     var value: Value
     var time: TimeCode
+
+
+@fieldwise_init
+struct LocalMatrixEdit(Copyable):
+    """Complete local affine matrix at a USD time code."""
+
+    var path: String
+    var matrix: List[Float64]
+    var time: TimeCode
+
+
+def set_local_matrices(
+    mut stage: Stage, edits: List[LocalMatrixEdit]
+) raises UsdError:
+    """Batch-author a dedicated matrix op and stronger order without deleting weaker ops.
+
+    Preserves each prim's reset-stack flag. This intentionally replaces the
+    composed local transform at the current edit target, not a single TRS op.
+    """
+    var values = List[AttributeEdit]()
+    for edit in edits:
+        _validate_time(edit.time)
+        if len(edit.matrix) != 16:
+            raise UsdError(.invalid_argument, "Local matrix requires 16 values")
+        for value in edit.matrix:
+            if not isfinite(value):
+                raise UsdError(.invalid_data, "Local matrix must be finite")
+        if (
+            edit.matrix[3] != 0
+            or edit.matrix[7] != 0
+            or edit.matrix[11] != 0
+            or edit.matrix[15] != 1
+        ):
+            raise UsdError(.invalid_argument, "Local matrix must be affine")
+        var path = _c_bytes(edit.path)
+        var reset = external_call["usdm_xform_reset", c_int](
+            stage._handle, path.unsafe_ptr()
+        )
+        _check(Int64(reset))
+        var order = List[String]()
+        if reset:
+            order.append("!resetXformStack!")
+        order.append("xformOp:transform:usd_mojo")
+        values.append(
+            AttributeEdit(
+                edit.path,
+                "xformOp:transform:usd_mojo",
+                Value.floating("matrix4d", edit.matrix.copy()),
+                edit.time,
+            )
+        )
+        values.append(
+            AttributeEdit(
+                edit.path,
+                "xformOpOrder",
+                Value.text("token[]", order^),
+                .default,
+            )
+        )
+    set_values(stage, values)
 
 
 def _specifier(mut stage: Stage, path: String, kind: Int) raises UsdError:

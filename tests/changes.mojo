@@ -7,6 +7,7 @@ from usd_mojo import (
     Stage,
     Layer,
     SceneSnapshot,
+    RuntimeSceneCache,
     poll_changes,
     Value,
     UsdErrorKind,
@@ -53,6 +54,7 @@ def main() raises:
     layer.replace_content(
         '#usda 1.0\ndef Xform "World" {\n double value = 4\n}\n'
     )
+    var runtime = RuntimeSceneCache(stage)
     for i in range(8200):
         stage.define_prim(String("/World/P", i), "Scope")
     var overflow = poll_changes(stage)
@@ -60,6 +62,10 @@ def main() raises:
     assert_equal(len(overflow.changed) + len(overflow.resynced), 0)
     var cleared = poll_changes(stage)
     assert_true(not cleared.all_dirty)
+    var recovered = runtime.refresh(stage)
+    assert_true(recovered.rebuilt)
+    assert_equal(len(runtime.paths()), 8201)
+    assert_equal(len(runtime.refresh(stage).dirty_prims), 0)
     stage.define_prim("/World/AfterOverflow", "Scope")
     assert_true(len(poll_changes(stage).resynced) > 0)
     print(

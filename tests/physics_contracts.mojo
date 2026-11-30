@@ -8,6 +8,7 @@ from usd_mojo import (
     read_mass,
     read_material,
     read_joint,
+    block_attribute,
 )
 
 
@@ -45,6 +46,10 @@ def main() raises:
     var fixed = read_joint(stage, "/World/DisabledFixed")
     assert_true(not fixed.enabled)
     assert_equal(fixed.body1, String("/World/Box"))
+    block_attribute(stage, "/World/DisabledFixed", "physics:breakForce")
+    assert_equal(
+        read_joint(stage, "/World/DisabledFixed").body1, String("/World/Box")
+    )
     var chain = Stage(folder + "/physics_chain.usda")
     var joint = read_joint(chain, "/World/Shoulder")
     assert_true(joint.drive.enabled and joint.has_limits)

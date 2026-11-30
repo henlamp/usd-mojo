@@ -5,9 +5,9 @@
 Mass/density zero and inertia zero retain USD's request for derived values.
 Schema readers do not integrate physics or select solver-specific defaults.
 """
-from std.math import isfinite
+from std.math import isfinite, sqrt
 from std.ffi import c_int, external_call
-from ._bridge import _take_strings, _c_bytes, _check
+from ._bridge import _take_strings, _c_bytes, _check, _nonempty_lines
 from .errors import UsdError
 from .stage import Stage, TimeCode
 from .values import Vector3, Quaternion
@@ -175,19 +175,29 @@ def read_joint_frame(
     _check(Int64(is_joint))
     if not is_joint:
         raise UsdError(.type_mismatch, "Prim is not a PhysicsJoint")
+    return _joint_frame(stage, path, time, stage.prim_type(path), True)
+
+
+def _joint_frame(
+    stage: Stage, path: String, time: TimeCode, kind: String, extended: Bool
+) raises UsdError -> JointFrameData:
+    # Keep the legacy reader independent of break and articulation opinions that
+    # it does not expose, including blocked values on those attributes.
     return JointFrameData(
-        stage.prim_type(path),
+        kind,
         stage.read_bool(path, "physics:jointEnabled", time),
         stage.read_bool(path, "physics:collisionEnabled", time),
-        stage.read_bool(path, "physics:excludeFromArticulation", time),
+        stage.read_bool(
+            path, "physics:excludeFromArticulation", time
+        ) if extended else False,
         _endpoint(stage, path, "physics:body0"),
         _endpoint(stage, path, "physics:body1"),
         stage.read_vector3(path, "physics:localPos0", time),
         stage.read_quaternion(path, "physics:localRot0", time),
         stage.read_vector3(path, "physics:localPos1", time),
         stage.read_quaternion(path, "physics:localRot1", time),
-        stage.read_float(path, "physics:breakForce", time),
-        stage.read_float(path, "physics:breakTorque", time),
+        stage.read_float(path, "physics:breakForce", time) if extended else 0,
+        stage.read_float(path, "physics:breakTorque", time) if extended else 0,
     )
 
 
@@ -284,16 +294,17 @@ def read_joint(
             "angular" if kind == "PhysicsRevoluteJoint" else "linear",
             time,
         )
+    var frame = _joint_frame(stage, path, time, kind, False)
     return JointData(
         kind,
-        stage.read_bool(path, "physics:jointEnabled", time),
-        stage.read_bool(path, "physics:collisionEnabled", time),
-        _endpoint(stage, path, "physics:body0"),
-        _endpoint(stage, path, "physics:body1"),
-        stage.read_vector3(path, "physics:localPos0", time),
-        stage.read_quaternion(path, "physics:localRot0", time),
-        stage.read_vector3(path, "physics:localPos1", time),
-        stage.read_quaternion(path, "physics:localRot1", time),
+        frame.enabled,
+        frame.collision_enabled,
+        frame.body0.copy(),
+        frame.body1.copy(),
+        frame.local_position0,
+        frame.local_rotation0,
+        frame.local_position1,
+        frame.local_rotation1,
         axis,
         lower,
         upper,
@@ -320,12 +331,56 @@ struct CollisionData(Copyable):
 def read_physics_scene(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> PhysicsSceneData:
+    """Return authored/schema-fallback values, including USD gravity sentinels.
+    """
     if stage.prim_type(path) != "PhysicsScene":
         raise UsdError(.type_mismatch, "Prim is not a PhysicsScene")
     return PhysicsSceneData(
         stage.read_vector3(path, "physics:gravityDirection", time),
         stage.read_float(path, "physics:gravityMagnitude", time),
     )
+
+
+def resolve_physics_scene(
+    stage: Stage, path: String, time: TimeCode = .default
+) raises UsdError -> PhysicsSceneData:
+    """Resolve gravity defaults and normalize direction in stage units."""
+    var scene = read_physics_scene(stage, path, time)
+    var direction = scene.gravity_direction
+    if not (
+        isfinite(direction.x)
+        and isfinite(direction.y)
+        and isfinite(direction.z)
+    ):
+        raise UsdError(.invalid_data, "Gravity direction must be finite")
+    var length = sqrt(
+        direction.x * direction.x
+        + direction.y * direction.y
+        + direction.z * direction.z
+    )
+    if length == 0:
+        var axis = stage.up_axis()
+        if axis == "Y":
+            direction = Vector3(0, -1, 0)
+        elif axis == "Z":
+            direction = Vector3(0, 0, -1)
+        else:
+            raise UsdError(.invalid_data, "Invalid USD up axis")
+    else:
+        direction = Vector3(
+            direction.x / length, direction.y / length, direction.z / length
+        )
+    var magnitude = scene.gravity_magnitude
+    if magnitude < 0:
+        var meters = stage.meters_per_unit()
+        if not isfinite(meters) or meters <= 0:
+            raise UsdError(.invalid_data, "Invalid USD metersPerUnit")
+        magnitude = 9.80665 / meters
+    if not isfinite(magnitude):
+        raise UsdError(
+            .invalid_data, "Gravity magnitude must resolve to a finite value"
+        )
+    return PhysicsSceneData(direction, magnitude)
 
 
 def read_collision(
@@ -360,14 +415,6 @@ struct PhysicsInventory(Copyable):
     var other_joint_types: List[String]
 
 
-def _inventory_paths(text: String) -> List[String]:
-    var result = List[String]()
-    for path in text.split("\n"):
-        if path.byte_length():
-            result.append(String(path))
-    return result^
-
-
 def physics_inventory(
     stage: Stage, *, include_instance_proxies: Bool = False
 ) raises UsdError -> PhysicsInventory:
@@ -387,10 +434,10 @@ def physics_inventory(
         stage.meters_per_unit(),
         stage.kilograms_per_unit(),
         stage.up_axis(),
-        _inventory_paths(groups[0]),
-        _inventory_paths(groups[1]),
-        _inventory_paths(groups[2]),
-        _inventory_paths(groups[3]),
-        _inventory_paths(groups[4]),
-        _inventory_paths(groups[5]),
+        _nonempty_lines(groups[0]),
+        _nonempty_lines(groups[1]),
+        _nonempty_lines(groups[2]),
+        _nonempty_lines(groups[3]),
+        _nonempty_lines(groups[4]),
+        _nonempty_lines(groups[5]),
     )

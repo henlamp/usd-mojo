@@ -7,11 +7,24 @@ import statistics
 import subprocess
 import sys
 
-from pxr import Gf, Usd, UsdGeom
-from build import BUILD, ROOT, build, lifetime_metrics, require_compile, require_rejection
+from build import (
+    BUILD,
+    ROOT,
+    build,
+    lifetime_metrics,
+    require_compile,
+    require_rejection,
+)
 from evidence import source_hash
-from render_support import named_pixels, run_renderer, write_png, render_metadata, renderer_environment
 from package import package
+from pxr import Gf, Usd, UsdGeom
+from render_support import (
+    named_pixels,
+    render_metadata,
+    renderer_environment,
+    run_renderer,
+    write_png,
+)
 
 WIDTH, HEIGHT = 96, 64
 NAMES = ('base', 'animated', 'color', 'camera', 'removed', 'restored',
@@ -140,8 +153,17 @@ def main():
     aov_binary = work / 'aov'
     require_compile(ROOT/'tests/aov_render.mojo', aov_binary, ROOT/'src',
                     extra_flags=('-Xlinker', '-lusd_mojo_imaging'))
-    aovs = run_renderer(aov_binary, filename, work/'aov-source.log')
+    aov_env = {'HDX_MSAA_SAMPLE_COUNT': '1'}
+    aovs = run_renderer(aov_binary, filename, work/'aov-source.log', env=aov_env)
     assert 'PASS typed depth/primID AOVs' in aovs
+    instance_binary=work/'instances'
+    instance_scene=ROOT/'tests/fixtures/instance_render.usda'
+    require_compile(ROOT/'tests/instance_render.mojo',instance_binary,ROOT/'src',extra_flags=('-Xlinker','-lusd_mojo_imaging'))
+    assert 'PASS instance segmentation' in run_renderer(instance_binary,instance_scene,work/'instances-source.log',env=aov_env)
+    if 'RENDER_BACKEND Metal' in aovs:
+        rejected = run_renderer(aov_binary, filename, work/'aov-msaa-rejected.log',
+                                arguments=('reject-msaa',), env={'HDX_MSAA_SAMPLE_COUNT': '4'})
+        assert 'PASS Metal MSAA integer output rejected before writes' in rejected
     frames, observations, timing, memory = inspect_frames(output)
     for name, pixels in frames.items():
         write_png(work/(name+'.png'), pixels, WIDTH, HEIGHT)
@@ -161,6 +183,7 @@ def main():
             diagnostics=('copy', 'uninitialized', 'move'),
             extra_flags=('-Xlinker', '-lusd_mojo_imaging'),
         )
+    require_rejection(ROOT/'tests/reject_texture_lifetime.mojo',work/'rejected-texture',ROOT/'src',diagnostics=('borrow','origin','alias','destroy'),extra_flags=('-Xlinker','-lusd_mojo_imaging'))
     installed = package(imaging=True)
     manifest = json.loads((installed/'manifest.json').read_text())
     assert manifest['source_sha256'] == report['source_sha256']
@@ -174,9 +197,11 @@ def main():
     packaged_aov = work/'packaged-aov'
     require_compile(ROOT/'tests/aov_render.mojo', packaged_aov, installed/'include',
                     bridge=installed/'lib', extra_flags=('-Xlinker', '-lusd_mojo_imaging'))
-    installed_aovs = run_renderer(packaged_aov, filename, work/'aov-installed.log')
+    installed_aovs = run_renderer(packaged_aov, filename, work/'aov-installed.log', env=aov_env)
     assert 'PASS typed depth/primID AOVs' in installed_aovs
     assert render_metadata(aovs) == render_metadata(installed_aovs)
+    require_compile(ROOT/'tests/instance_render.mojo',instance_binary,installed/'include',bridge=installed/'lib',extra_flags=('-Xlinker','-lusd_mojo_imaging'))
+    assert 'PASS instance segmentation' in run_renderer(instance_binary,instance_scene,work/'instances-installed.log',env=aov_env)
     report['aovs'] = 'source and installed typed depth, primID and advertised normal output'
     assert render_metadata(installed_raw) == report['rendering']
     installed_frames, _, _, _ = inspect_frames(installed_raw)

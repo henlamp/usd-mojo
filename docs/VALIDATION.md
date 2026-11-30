@@ -8,6 +8,12 @@ installation on both platforms. Historical results retain their source hashes.
 Shared results list every configuration that produced them; compiler receipts
 remain separate.
 
+The 0.3 development batch APIs were exercised on Apple M4 Pro with Mojo 1.2.0
+and MAX Core 26.7: YAM (118 meshes, 563,368 points, 12 bodies and 12 joints)
+and the sedan (5 meshes, 698 points) matched the SDK reference. The local
+Conda package also passed a fresh Pixi install, scene-batch checks and YAM
+import. Native Linux/CUDA qualification of this development source is pending.
+
 Run CPU acceptance with both pinned compilers and the external corpus:
 
 ```sh
@@ -19,7 +25,7 @@ pixi run --locked python tests/release_cache.py
 pixi run --locked python tests/update.py
 ```
 
-Acceptance checks the 0.1 API, registered value/schema catalogs, typed roundtrips,
+Acceptance checks the reviewed API, registered value/schema catalogs, typed roundtrips,
 SDK and analytic geometry/animation comparisons, composition/edit targets, Ts
 splines, native arrays, malformed inputs, ownership/compile-negative tests,
 installed consumers, benchmarks and relocation. The release gate checks report,
@@ -54,7 +60,9 @@ Optional checks, run after `pixi run --locked python`:
 | Script | Coverage |
 | --- | --- |
 | `tools/imaging_check.py` | Cube silhouette, color/transparency and installed imaging archive. |
-| `tools/render_session_check.py` | Camera/time/scene/vertex updates, clipping removal, caller-buffer reuse, failures and retained owners. |
+| `tools/render_session_check.py` | Camera/time/scene updates, clipping, typed AOVs, ID decoding, caller-buffer reuse and retained owners. |
+| `tools/scene_batch_corpus_check.py --corpus .local/corpus` | Pinned YAM and sedan geometry, SDK surface counts, and fixed-base articulation hierarchy/endpoints. |
+| `tools/accelerator_check.py --benchmark` | Optional MAX-enabled compiler, CPU/GPU affine parity, typed mesh and articulation device buffers, transform refresh, serial/parallel mesh capture and the installed source extension. |
 | `tools/materialx_check.py --oracle-python PATH` | GLSL/MSL parity with an independent MaterialX 1.39.5 interpreter; actual Metal gradient/edit pixels and installed archive. |
 | `tools/hydra_materialx_check.py` | MaterialX file-format import, USD reference/binding, Storm colors, material-interface edits and installed archive. |
 | `tools/surface_pipeline_check.py --oracle-python PATH` | Lit standard surface, color/roughness edits, opacity, image/UV edits, missing-texture rejection, independent GLSL/MSL and installed archive. |

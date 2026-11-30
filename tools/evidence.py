@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-SCOPE = "src/native/tests/examples/tools/benchmarks source files, pixi.toml, pixi.lock, Conda recipe and CI workflows; sorted relative path then file bytes"
+SCOPE = "src/native/tests/examples/tools/benchmarks/accelerators source files, pixi.toml, pixi.lock, Conda recipe and CI workflows; sorted relative path then file bytes"
 
 
 def source_hash(root: Path):
@@ -13,13 +13,34 @@ def source_hash(root: Path):
     ]
     sources.extend((root / ".github/workflows").glob("*.yml"))
     sources.extend(p for p in (root / "conda.recipe").rglob("*") if p.is_file())
-    for component in ("src", "native", "tests", "examples", "tools", "benchmarks"):
+    for component in (
+        "src",
+        "native",
+        "tests",
+        "examples",
+        "tools",
+        "benchmarks",
+        "accelerators",
+    ):
         sources.extend(
             p
             for p in (root / component).rglob("*")
             if p.is_file()
             and p.suffix
-            in {".mojo", ".cpp", ".py", ".usda", ".toml", ".txt", ".h", ".json", ".inc", ".mtlx", ".mm", ".patch"}
+            in {
+                ".mojo",
+                ".cpp",
+                ".py",
+                ".usda",
+                ".toml",
+                ".txt",
+                ".h",
+                ".json",
+                ".inc",
+                ".mtlx",
+                ".mm",
+                ".patch",
+            }
         )
     result = hashlib.sha256()
     for path in sorted(sources):

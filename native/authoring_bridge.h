@@ -97,6 +97,9 @@ USDM_API int32_t usdm_property_paths_set(uint64_t h, const char *path, const cha
 USDM_API uint64_t usdm_batch_new() noexcept {
     return protect_owned([] { return std::make_unique<BatchOwner>(); });
 }
+USDM_API int32_t usdm_xform_reset(uint64_t h,const char* path) noexcept {
+    return protect([&] { auto xform=UsdGeomXformable(prim(h,path));require(bool(xform),"Prim is not transformable",ErrorKind::TypeMismatch);return int32_t(xform.GetResetXformStack()); },int32_t(-1));
+}
 USDM_API void usdm_batch_close(uint64_t h) noexcept { delete reinterpret_cast<BatchOwner *>(h); }
 USDM_API int32_t usdm_batch_append(uint64_t h, const char *path, const char *name, uint64_t value, double t, int32_t d) noexcept {
     return protect([&] {

@@ -57,6 +57,7 @@ static_assert(PXR_VERSION == USDM_EXPECTED_SDK_VERSION, "Selected SDK differs fr
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -75,24 +76,36 @@ thread_local usd_mojo_native::ErrorState core_error;
 struct StageOwner : TfWeakBase {
     UsdStageRefPtr stage;
     uint64_t generation = 0;
-    std::set<SdfPath> resynced, changed;
-    bool all_dirty = false;
+    uint64_t history_floor = 0, polled_generation = 0;
+    std::map<SdfPath, uint64_t> resynced, changed;
     TfNotice::Key notice;
+    bool history_lost(uint64_t base) const noexcept {
+        return base < history_floor || generation == std::numeric_limits<uint64_t>::max();
+    }
+    void discard_history() noexcept {
+        history_floor = generation;
+        resynced.clear();
+        changed.clear();
+    }
     void on_changed(const UsdNotice::ObjectsChanged &message, const UsdStageWeakPtr &) noexcept {
         if (generation != std::numeric_limits<uint64_t>::max()) ++generation;
-        else all_dirty = true;
-        if (all_dirty) return;
+        else { discard_history(); return; }
         try {
-            for (const auto &path : message.GetResyncedPaths()) resynced.insert(path);
-            for (const auto &path : message.GetChangedInfoOnlyPaths()) changed.insert(path);
-            if (resynced.size() + changed.size() > 8192) {
-                all_dirty = true;
-                resynced.clear(); changed.clear();
-            }
+            auto record = [&](auto &history, const auto &paths) {
+                for (const auto &path : paths) {
+                    history[path] = generation;
+                    if (resynced.size() + changed.size() > 8192) {
+                        discard_history();
+                        return false;
+                    }
+                }
+                return true;
+            };
+            if (record(resynced, message.GetResyncedPaths()))
+                record(changed, message.GetChangedInfoOnlyPaths());
         } catch (...) {
             // Notice delivery must not throw into an SDK authoring operation.
-            all_dirty = true;
-            resynced.clear(); changed.clear();
+            discard_history();
         }
     }
     void watch() {
@@ -203,6 +216,23 @@ void validate_topology(const MeshOwner &mesh) {
         for (int axis = 0; axis < 3; ++axis)
             require(std::isfinite(point[axis]), "Mesh contains non-finite points",
                     ErrorKind::InvalidData);
+}
+MeshOwner capture_mesh(const UsdPrim &prim, UsdTimeCode time) {
+    TfErrorMark diagnostics;
+    UsdGeomMesh mesh(prim);
+    require(bool(mesh), "Prim is not a Mesh", ErrorKind::TypeMismatch);
+    MeshOwner result;
+    result.points = read<VtVec3fArray>(mesh.GetPointsAttr(), time);
+    result.counts = read<VtIntArray>(mesh.GetFaceVertexCountsAttr(), time);
+    result.indices = read<VtIntArray>(mesh.GetFaceVertexIndicesAttr(), time);
+    validate_topology(result);
+    check_diagnostics(diagnostics);
+    return result;
+}
+void copy_matrix(double *output, const GfMatrix4d &matrix) {
+    for (int row = 0; row < 4; ++row)
+        for (int col = 0; col < 4; ++col)
+            output[row * 4 + col] = matrix[row][col];
 }
 } // namespace
 
@@ -538,10 +568,7 @@ USDM_API int32_t usdm_world_transform(uint64_t handle, const char *path, double 
         [&]() {
             require(result && capacity >= 16, "Transform buffer needs 16 doubles");
             UsdGeomXformCache cache(time_code(time, is_default));
-            auto matrix = cache.GetLocalToWorldTransform(prim(handle, path));
-            for (int row = 0; row < 4; ++row)
-                for (int column = 0; column < 4; ++column)
-                    result[row * 4 + column] = matrix[row][column];
+            copy_matrix(result, cache.GetLocalToWorldTransform(prim(handle, path)));
             return int32_t(0);
         },
         int32_t(-1));
@@ -558,17 +585,8 @@ USDM_API int32_t usdm_meters_per_unit(uint64_t handle, double *result) noexcept 
 USDM_API uint64_t usdm_mesh_snapshot(uint64_t handle, const char *path, double time,
                                      int32_t is_default) noexcept {
     return protect_owned([&]() {
-        TfErrorMark diagnostics;
-        UsdGeomMesh source(prim(handle, path));
-        require(bool(source), "Prim is not a Mesh", ErrorKind::TypeMismatch);
-        auto tc = time_code(time, is_default);
-        auto result = std::make_unique<MeshOwner>();
-        result->points = read<VtVec3fArray>(source.GetPointsAttr(), tc);
-        result->counts = read<VtIntArray>(source.GetFaceVertexCountsAttr(), tc);
-        result->indices = read<VtIntArray>(source.GetFaceVertexIndicesAttr(), tc);
-        validate_topology(*result);
-        check_diagnostics(diagnostics);
-        return result;
+        return std::make_unique<MeshOwner>(capture_mesh(prim(handle, path),
+                                                        time_code(time, is_default)));
     });
 }
 USDM_API int32_t usdm_time_codes_per_second(uint64_t handle, double *result) noexcept {
@@ -878,8 +896,15 @@ USDM_API int32_t usdm_mesh_copy(uint64_t handle, float *points, int64_t np,
 #include "composition_bridge.h"
 
 #include "domains_bridge.h"
+#include "physics_snapshot_bridge.h"
 
 #include "snapshot_bridge.h"
+#include "runtime_cache_bridge.h"
+#include "batch_support.h"
+#include "mesh_batch_bridge.h"
+#include "articulation_bridge.h"
+#include "subdivision_bridge.h"
+#include "asset_batch_bridge.h"
 
 // C++-only handoff to the optional renderer; no SDK types cross the Mojo ABI.
 UsdStageRefPtr usdm_internal_stage(uint64_t h) { return owner(h).stage; }
