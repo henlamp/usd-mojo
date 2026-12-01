@@ -327,6 +327,7 @@ def main() -> None:
                 str(directory / "scene-batches"),
                 str(ROOT / "tests/fixtures/runtime_instances.usda"),
                 str(ROOT / "tests/fixtures/batched_scene.usda"),
+                str(ROOT / "tests/fixtures/surface_types.usda"),
             ],
             check=True,
         )

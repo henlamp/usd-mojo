@@ -307,7 +307,12 @@ def installed(channel, pixi="pixi", tag=None):
 def community(destination, commit=None, build_number=0):
     if build_number < 0:
         raise ValueError("Community build number must be nonnegative")
-    commit = commit or head()
+    if run(["git", "status", "--porcelain"], cwd=ROOT):
+        raise ValueError("Community recipe requires clean committed sources")
+    current = head()
+    commit = commit or current
+    if commit != current:
+        raise ValueError("Community source must identify the checked-out recipe")
     if not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise ValueError("Community source needs an immutable commit SHA")
     recipe = spec()

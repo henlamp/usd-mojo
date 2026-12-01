@@ -80,11 +80,61 @@ def articulation_reference(stage, root):
     return parents, joints
 
 
+def compare_corpus(corpus, executable):
+    cases = (
+        (
+            "robot",
+            corpus / "robot/yamlab/robot/yam/arm/yam.usd",
+            "/yam_new_gripper",
+            "/yam_new_gripper/arm",
+        ),
+        (
+            "sedan",
+            corpus
+            / "vehicles/full_assets/Vehicles/USD_Mini_Car_Kit/assets/vehicles/sedan/asset/sedanFullAsset.usda",
+            "/sedanAsset",
+            None,
+        ),
+    )
+    results = {}
+    for name, path, root, articulation in cases:
+        stage = Usd.Stage.Open(str(path))
+        assert stage and not stage.GetCompositionErrors()
+        result = subprocess.check_output(
+            [str(executable), str(path), root]
+            + ([articulation] if articulation else []),
+            text=True,
+            timeout=300,
+        )
+        rows = [line.split("\t") for line in result.splitlines()]
+        mesh = [row for row in rows if row[0] == "MESH"]
+        assert len(mesh) == 1
+        counts = list(map(int, mesh[0][1:]))
+        assert counts == mesh_reference(stage, root)
+        entry = dict(
+            zip(
+                ("instances", "sources", "points", "faces", "normals", "uvs"),
+                counts,
+                strict=True,
+            )
+        )
+        if articulation:
+            parents, joints = articulation_reference(stage, articulation)
+            assert {row[1]: row[2] for row in rows if row[0] == "BODY"} == parents
+            assert {
+                row[1]: tuple(row[2:]) for row in rows if row[0] == "JOINT"
+            } == joints
+            entry.update(bodies=len(parents), joints=len(joints))
+        results[name] = {"status": "passed", **entry}
+        print("PASS", path.name, entry, flush=True)
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--corpus", type=Path, required=True)
     corpus = parser.parse_args().corpus.resolve()
-    verify(corpus)
+    receipt = verify(corpus)
     build()
     with tempfile.TemporaryDirectory(
         prefix="scene-batch-corpus-", dir=BUILD
@@ -93,37 +143,8 @@ def main():
         require_compile(
             ROOT / "tests/scene_batch_corpus.mojo", executable, ROOT / "src"
         )
-        cases = [
-            (
-                corpus / "robot/yamlab/robot/yam/arm/yam.usd",
-                "/yam_new_gripper",
-                "/yam_new_gripper/arm",
-            ),
-            (
-                corpus
-                / "vehicles/full_assets/Vehicles/USD_Mini_Car_Kit/assets/vehicles/sedan/asset/sedanFullAsset.usda",
-                "/sedanAsset",
-                None,
-            ),
-        ]
-        for path, root, articulation in cases:
-            stage = Usd.Stage.Open(str(path))
-            result = subprocess.check_output(
-                [str(executable), str(path), root]
-                + ([articulation] if articulation else []),
-                text=True,
-            )
-            rows = [line.split("\t") for line in result.splitlines()]
-            mesh = next(row for row in rows if row[0] == "MESH")
-            assert list(map(int, mesh[1:])) == mesh_reference(stage, root)
-            if articulation:
-                parents, joints = articulation_reference(stage, articulation)
-                assert {row[1]: row[2] for row in rows if row[0] == "BODY"} == parents
-                assert {
-                    row[1]: tuple(row[2:]) for row in rows if row[0] == "JOINT"
-                } == joints
-                print("ARTICULATION", len(parents), len(joints))
-            print("PASS", path.name, mesh[1:])
+        compare_corpus(corpus, executable)
+    assert verify(corpus) == receipt
 
 
 if __name__ == "__main__":

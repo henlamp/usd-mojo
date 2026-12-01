@@ -1,4 +1,4 @@
-"""Require matching successful native acceptance for both supported platforms/compilers."""
+"""Require matching native acceptance on both supported platforms."""
 
 import argparse
 import hashlib
@@ -15,9 +15,8 @@ def gate(paths):
     current = source_hash(ROOT)
     versions = pins()
     required = {
-        (system, machine, versions[compiler])
+        (system, machine, versions["mojo"])
         for system, machine in (("darwin", "arm64"), ("linux", "x86_64"))
-        for compiler in ("mojo", "nightly")
     }
     accepted, emulated, missing_corpus = set(), [], []
 
@@ -64,6 +63,7 @@ def gate(paths):
             )
             require(identity == current, f"{artifact}: stale evidence")
         key = (report["system"], report["machine"], report["compiler"].split()[1])
+        require(key in required, f"{path}: unsupported platform or compiler")
         workload = json.loads((path.parent / EXPECTED_CHECKS["workloads"]).read_text())
         require(
             workload.get("installed_source_sha256") == current,
@@ -72,6 +72,12 @@ def gate(paths):
         if not workload.get("external_corpus_checked"):
             missing_corpus.append(key)
             continue
+        batches = workload.get("scene_batches", {})
+        require(
+            set(batches) == {"robot", "sedan"}
+            and all(row.get("status") == "passed" for row in batches.values()),
+            f"{path}: missing installed scene batch qualification",
+        )
         if report["execution_kind"] == "native":
             accepted.add(key)
         else:
@@ -87,22 +93,19 @@ def gate(paths):
         "verified_emulated": sorted(emulated),
         "missing_native": missing,
         "missing_external_corpus": sorted(missing_corpus),
-        "reason": "Native Linux/x86 acceptance is required; Rosetta results do not satisfy it."
+        "reason": "Native macOS/ARM64 and Linux/x86 acceptance is required; emulation does not satisfy it."
         if missing
-        else "All supported platform/compiler configurations passed at the current source identity.",
+        else "Both supported platforms passed with the pinned compiler at the current source identity.",
     }
 
 
 def require_release_acceptance(directory):
     """Recheck the full downloaded evidence, never trust a summary alone."""
     if directory is None:
-        raise ValueError(
-            "Release requires --acceptance-root with all four native reports"
-        )
+        raise ValueError("Release requires --acceptance-root with both native reports")
     paths = [
-        directory / ("usd-mojo-acceptance-" + system) / environment / "acceptance.json"
+        directory / ("usd-mojo-acceptance-" + system) / "default" / "acceptance.json"
         for system in ("macOS", "Linux")
-        for environment in ("default", "nightly")
     ]
     report = gate(paths)
     if report["status"] != "passed":

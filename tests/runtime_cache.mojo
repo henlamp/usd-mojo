@@ -100,6 +100,24 @@ def main() raises:
     _ = cache.apply_changes(stage, incomplete)
     assert_equal(cache.transforms()[16 * a + 12], 7)
     assert_equal(cache.transforms()[16 * b + 12], 8)
+    stage.set_value(
+        "/Asset/Link",
+        "xformOp:translate",
+        Value.floating("double3", [Float64(5), 0, 0]),
+    )
+    var instance_delta = cache.refresh(stage)
+    assert_true(not instance_delta.rebuilt)
+    for path in [
+        String("/World/A/Link"),
+        String("/World/B/Link"),
+        String("/World/A/Link/Nested/Tip"),
+        String("/World/B/Link/Nested/Tip"),
+    ]:
+        var index = index_of(cache.paths(), path)
+        assert_true(path in instance_delta.dirty_prims)
+        var expected = stage.world_transform(path)
+        for j in range(16):
+            assert_equal(cache.transforms()[16 * index + j], expected[j])
     print(
         "PASS incremental runtime transforms, material invalidation and"
         " prototype reuse across independent consumers and skipped polls"

@@ -10,6 +10,7 @@ struct RuntimeSceneOwner {
     std::vector<SdfPath> paths;
     std::vector<std::string> types;
     std::vector<std::string> geometry_sources;
+    std::vector<std::vector<SdfPath>> prototype_dependencies;
     std::vector<double> matrices;
     UsdTimeCode time = UsdTimeCode::Default();
     uint64_t generation = 0;
@@ -39,6 +40,17 @@ RuntimeSceneOwner build_runtime(const UsdStageRefPtr &stage, UsdTimeCode time, u
         auto source = p.IsInstanceProxy() ? p.GetPrimInPrototype() : p;
         result.geometry_sources.push_back(UsdGeomMesh(p) && source ? source.GetPath().GetString()
                                                                    : "");
+        // A world matrix depends on every prototype ancestor, not just on
+        // the mesh source. Nested instances can cross prototype boundaries.
+        std::vector<SdfPath> dependencies;
+        for (auto ancestor = p; ancestor && !ancestor.IsPseudoRoot();
+             ancestor = ancestor.GetParent()) {
+            auto prototype = ancestor.IsInstanceProxy() ? ancestor.GetPrimInPrototype()
+                            : ancestor.IsInstance() ? ancestor.GetPrototype() : UsdPrim();
+            if (prototype)
+                dependencies.push_back(prototype.GetPath());
+        }
+        result.prototype_dependencies.push_back(std::move(dependencies));
         result.matrices.resize(result.paths.size() * 16);
         put_matrix(result.matrices, result.paths.size() - 1, cache.GetLocalToWorldTransform(p));
     }
@@ -160,9 +172,13 @@ std::unique_ptr<StringsOwner> update_runtime(uint64_t h, uint64_t stage_handle, 
     for (size_t i = 0; i < s.paths.size(); ++i) {
         auto p = s.stage->GetPrimAtPath(s.paths[i]);
         require(bool(p), "Runtime topology changed without resync", ErrorKind::InvalidData);
-        bool dirty =
-            time != s.time || under_any(s.paths[i], roots) ||
-            (!s.geometry_sources[i].empty() && under_any(SdfPath(s.geometry_sources[i]), roots));
+        bool dirty = time != s.time || under_any(s.paths[i], roots);
+        if (!dirty && !roots.empty())
+            for (const auto &dependency : s.prototype_dependencies[i])
+                if (under_any(dependency, roots)) {
+                    dirty = true;
+                    break;
+                }
         if (!dirty && (all_materials || !materials.empty()) && UsdGeomImageable(p)) {
             auto material = UsdShadeMaterialBindingAPI(p).ComputeBoundMaterial();
             dirty = all_materials || (material && materials.count(material.GetPath()));

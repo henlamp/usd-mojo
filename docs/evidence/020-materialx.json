@@ -187,11 +187,6 @@
       "materialx": {},
       "hydra-materialx": {},
       "surface-pipeline": {}
-    },
-    "Mojo 1.2.0.dev2026100905 (3b71af75)": {
-      "materialx": {},
-      "hydra-materialx": {},
-      "surface-pipeline": {}
     }
   },
   "nvidia_wslg": {
@@ -231,10 +226,6 @@
     },
     "compilers": {
       "Mojo 1.2.0 (2016d0cd)": {
-        "hydra-materialx": {},
-        "surface-pipeline": {}
-      },
-      "Mojo 1.2.0.dev2026100905 (3b71af75)": {
         "hydra-materialx": {},
         "surface-pipeline": {}
       }

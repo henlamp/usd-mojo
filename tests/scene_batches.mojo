@@ -147,6 +147,25 @@ def main() raises:
         assert_equal(error.kind, UsdErrorKind.invalid_argument)
         rejected = True
     assert_true(rejected)
+    var surface_stage = Stage(argv()[3])
+    for path in [String("/World/DoubleUV"), String("/World/HalfUV")]:
+        var surface = MeshBatch(surface_stage, path, include_surface_data=True)
+        assert_equal(len(surface.uvs()), 6)
+        assert_equal(surface.uvs()[2], 1)
+        assert_equal(surface.uvs()[5], 1)
+        assert_equal(surface.uv_interpolations()[0], "vertex")
+    var wide = MeshBatch(
+        surface_stage, "/World/DoubleUV", include_surface_data=True
+    )
+    assert_equal(len(wide.normals()), 3)
+    assert_equal(wide.normals()[2], 1)
+    var blocked = MeshBatch(
+        surface_stage, "/World/BlockedUV", include_surface_data=True
+    )
+    assert_equal(len(blocked.uvs()), 0)
+    assert_equal(len(blocked.normals()), 0)
+    assert_equal(blocked.uv_interpolations()[0], "")
+    assert_equal(blocked.normal_interpolations()[0], "")
     print(
         "PASS instance batching, resolver deduplication, rooted articulation"
         " and subdivision"

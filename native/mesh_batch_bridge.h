@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2026 henlamp
 // SPDX-License-Identifier: MIT
 #include <pxr/usd/usdGeom/primvarsAPI.h>
+#include <pxr/base/gf/vec2d.h>
+#include <pxr/base/gf/vec2h.h>
+#include <pxr/base/gf/vec3h.h>
+#include <type_traits>
 
 namespace {
 struct MeshBatchOwner {
@@ -20,6 +24,44 @@ struct SurfaceData {
     VtVec2fArray uvs;
     TfToken normal_mode, uv_mode;
 };
+template <class Out, class In, int N>
+VtArray<Out> narrow_surface(const VtArray<In> &input) {
+    VtArray<Out> output;
+    if constexpr (!std::is_same_v<Out, In>)
+        output.resize(input.size());
+    for (size_t i = 0; i < input.size(); ++i)
+        for (int axis = 0; axis < N; ++axis) {
+            const auto v = static_cast<double>(input[i][axis]);
+            require(std::isfinite(v) && std::abs(v) <= std::numeric_limits<float>::max(),
+                    "Non-finite or out-of-range surface component",
+                    ErrorKind::InvalidData);
+            if constexpr (!std::is_same_v<Out, In>)
+                output[i][axis] = static_cast<float>(v);
+        }
+    if constexpr (std::is_same_v<Out, In>)
+        return input;
+    return output;
+}
+template <class Out, class Wide, class Half, int N>
+VtArray<Out> surface_array(const VtValue &value) {
+    if (value.IsHolding<VtArray<Out>>())
+        return narrow_surface<Out, Out, N>(value.UncheckedGet<VtArray<Out>>());
+    if (value.IsHolding<VtArray<Wide>>())
+        return narrow_surface<Out, Wide, N>(value.UncheckedGet<VtArray<Wide>>());
+    if (value.IsHolding<VtArray<Half>>())
+        return narrow_surface<Out, Half, N>(value.UncheckedGet<VtArray<Half>>());
+    throw BridgeError(ErrorKind::Unsupported, "Unsupported mesh surface value type");
+}
+bool flatten_surface(const UsdGeomPrimvar &primvar, UsdTimeCode time, VtValue &value) {
+    VtValue authored;
+    // A block or absent value resolves to no data at this time. Invalid
+    // indices, on the other hand, must not be hidden as missing data.
+    if (!primvar.GetAttr().Get(&authored, time))
+        return false;
+    require(primvar.GetElementSize() == 1 && primvar.ComputeFlattened(&value, time),
+            "Cannot flatten mesh surface primvar", ErrorKind::InvalidData);
+    return true;
+}
 size_t attribute_count(const MeshOwner &m, const TfToken &mode) {
     if (mode == UsdGeomTokens->constant)
         return 1;
@@ -36,20 +78,25 @@ SurfaceData capture_surface(const UsdPrim &prim, UsdTimeCode time, const MeshOwn
     UsdGeomMesh mesh(prim);
     UsdGeomPrimvarsAPI api(prim);
     SurfaceData result;
+    VtValue value;
     auto normals = api.GetPrimvar(TfToken("normals"));
     if (normals && normals.GetAttr().HasAuthoredValueOpinion()) {
-        require(normals.GetElementSize() == 1 && normals.ComputeFlattened(&result.normals, time),
-                "Cannot flatten mesh normals", ErrorKind::InvalidData);
-        result.normal_mode = normals.GetInterpolation();
+        if (flatten_surface(normals, time, value)) {
+            result.normals = surface_array<GfVec3f, GfVec3d, GfVec3h, 3>(value);
+            result.normal_mode = normals.GetInterpolation();
+        }
     } else if (mesh.GetNormalsAttr().HasAuthoredValueOpinion()) {
-        result.normals = read<VtVec3fArray>(mesh.GetNormalsAttr(), time);
-        result.normal_mode = mesh.GetNormalsInterpolation();
+        if (mesh.GetNormalsAttr().Get(&value, time)) {
+            result.normals = surface_array<GfVec3f, GfVec3d, GfVec3h, 3>(value);
+            result.normal_mode = mesh.GetNormalsInterpolation();
+        }
     }
     auto uv = api.GetPrimvar(TfToken("st"));
     if (uv && uv.GetAttr().HasAuthoredValueOpinion()) {
-        require(uv.GetElementSize() == 1 && uv.ComputeFlattened(&result.uvs, time),
-                "Cannot flatten mesh st primvar", ErrorKind::InvalidData);
-        result.uv_mode = uv.GetInterpolation();
+        if (flatten_surface(uv, time, value)) {
+            result.uvs = surface_array<GfVec2f, GfVec2d, GfVec2h, 2>(value);
+            result.uv_mode = uv.GetInterpolation();
+        }
     }
     if (!result.normal_mode.IsEmpty())
         require(result.normals.size() == attribute_count(m, result.normal_mode),

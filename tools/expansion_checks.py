@@ -121,7 +121,7 @@ def fixture(directory: Path) -> Path:
     product.CreateOrderedVarsRel().SetTargets([var.GetPath()])
     render.CreateProductsRel().SetTargets([product.GetPath()])
     stage.SetMetadata("renderSettingsPrimPath", str(render.GetPath()))
-    root = UsdSkel.Root.Define(stage, "/Rig")
+    UsdSkel.Root.Define(stage, "/Rig")
     skeleton = UsdSkel.Skeleton.Define(stage, "/Rig/Skeleton")
     skeleton.CreateJointsAttr(["root", "root/child"])
     bind = [Gf.Matrix4d(1), Gf.Matrix4d(1).SetTranslate((0, 1, 0))]

@@ -12,9 +12,6 @@ on:
       mojo:
         description: Exact stable Mojo version (blank keeps the current pin)
         type: string
-      nightly:
-        description: Exact nightly Mojo version (blank keeps the current pin)
-        type: string
 permissions:
   contents: write
   pull-requests: write
@@ -29,7 +26,6 @@ jobs:
       DETECT_LATEST: ${{ inputs.detect_latest }}
       UPDATE_USD: ${{ inputs.openusd }}
       UPDATE_MOJO: ${{ inputs.mojo }}
-      UPDATE_NIGHTLY: ${{ inputs.nightly }}
       PXR_WORK_THREAD_LIMIT: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
     steps:
@@ -45,7 +41,7 @@ jobs:
         run: |
           extra=()
           if [ "$DETECT_LATEST" = true ]; then extra+=(--latest); fi
-          pixi exec --spec python=3.12.13 -- python tools/update.py "${extra[@]}" --openusd "$UPDATE_USD" --mojo "$UPDATE_MOJO" --nightly "$UPDATE_NIGHTLY"
+          pixi exec --spec python=3.12.13 -- python tools/update.py "${extra[@]}" --openusd "$UPDATE_USD" --mojo "$UPDATE_MOJO"
           pixi lock
           if git diff --quiet; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
@@ -62,18 +58,11 @@ jobs:
         run: pixi run --locked -e default acceptance --execution-kind native --corpus .local/corpus
         env:
           USD_MOJO_BUILD_DIR: .build/update-default
-      - id: nightly
-        if: steps.pins.outputs.changed == 'true'
-        continue-on-error: true
-        run: pixi run --locked -e nightly acceptance --execution-kind native --corpus .local/corpus
-        env:
-          USD_MOJO_BUILD_DIR: .build/update-nightly
       - name: Open draft proposal
         if: steps.pins.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           STABLE_OUTCOME: ${{ steps.stable.outcome }}
-          NIGHTLY_OUTCOME: ${{ steps.nightly.outcome }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -88,8 +77,7 @@ jobs:
           from pathlib import Path
           Path('/tmp/update-pr.txt').write_text(
               'Updates exact toolchain pins and the lockfile.\n\n'
-              'Native Linux stable: '+os.environ['STABLE_OUTCOME']+'\n'
-              'Native Linux nightly: '+os.environ['NIGHTLY_OUTCOME']+'\n\n'
+              'Native Linux: '+os.environ['STABLE_OUTCOME']+'\n\n'
               'Mac and installed Conda qualification remain required. No publication is authorized.\n')
           PY
           gh pr create --draft --base development --head "$branch" --title 'Update pinned OpenUSD/Mojo toolchain' --body-file /tmp/update-pr.txt

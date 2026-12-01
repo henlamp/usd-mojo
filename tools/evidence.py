@@ -3,14 +3,20 @@
 import hashlib
 from pathlib import Path
 
-SCOPE = "src/native/tests/examples/tools/benchmarks/accelerators source files, pixi.toml, pixi.lock, Conda recipe and CI workflows; sorted relative path then file bytes"
+SCOPE = "library, checks, packaged documentation and licenses, pinned configuration, Conda recipe and CI workflows; sorted relative path then file bytes"
 
 
 def source_hash(root: Path):
     sources = [
         root / "pixi.toml",
         root / "pixi.lock",
+        root / "README.md",
+        root / "CHANGELOG.md",
+        root / "LICENSE",
+        root / "THIRD_PARTY_NOTICES.md",
     ]
+    sources.extend((root / "docs").glob("*.md"))
+    sources.extend(p for p in (root / "licenses").rglob("*") if p.is_file())
     sources.extend((root / ".github/workflows").glob("*.yml"))
     sources.extend(p for p in (root / "conda.recipe").rglob("*") if p.is_file())
     for component in (

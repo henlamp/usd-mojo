@@ -24,8 +24,7 @@
     "NVIDIA qualification covers the recorded WSLg/D3D12 stack, basic Hydra sessions and bounded MaterialX surfaces. Direct MaterialX texture-space readback remains Metal-only."
   ],
   "compiler": {
-    "stable": "1.2.0",
-    "compatibility_snapshot": "1.2.0.dev2026100905"
+    "stable": "1.2.0"
   },
   "current": {
     "status": "native_cpu_gpu_and_packages_qualified",
@@ -43,15 +42,6 @@
         "external_corpus_checked": true
       },
       {
-        "configuration": "macos-nightly",
-        "system": "darwin",
-        "platform": "macOS-27.2-arm64-arm-64bit",
-        "compiler": "Mojo 1.2.0.dev2026100905 (3b71af75)",
-        "checks_passed": 10,
-        "receipt_sha256": "085db7a8ccdb879a7d3e9fc2fb2461d949d1fa149dadc300ac69854c5070d908",
-        "external_corpus_checked": true
-      },
-      {
         "configuration": "linux-default",
         "system": "linux",
         "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
@@ -59,21 +49,12 @@
         "checks_passed": 10,
         "receipt_sha256": "cf21422e73f9e98ce73c5cd6671b4fa12da947f3077aa0e8243896eed6c7c786",
         "external_corpus_checked": true
-      },
-      {
-        "configuration": "linux-nightly",
-        "system": "linux",
-        "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
-        "compiler": "Mojo 1.2.0.dev2026100905 (3b71af75)",
-        "checks_passed": 10,
-        "receipt_sha256": "560cc0d56676d599a56518001989feadc6d115a34fe5bba988706d958d07ac48",
-        "external_corpus_checked": true
       }
     ],
-    "native_cpu_blocks_passed": 40,
+    "native_cpu_blocks_passed": 20,
     "optional_checks_passed": {
-      "metal": 10,
-      "nvidia": 8
+      "metal": 5,
+      "nvidia": 4
     },
     "conda": {
       "osx-arm64": {
@@ -106,9 +87,7 @@
     "catalog": {
       "configurations": [
         "macos-default",
-        "macos-nightly",
-        "linux-default",
-        "linux-nightly"
+        "linux-default"
       ],
       "results": {
         "registered_names": 172,
@@ -129,9 +108,7 @@
     "splines": {
       "configurations": [
         "macos-default",
-        "macos-nightly",
-        "linux-default",
-        "linux-nightly"
+        "linux-default"
       ],
       "results": {
         "status": "passed",
@@ -148,9 +125,7 @@
     "vtarray": {
       "configurations": [
         "macos-default",
-        "macos-nightly",
-        "linux-default",
-        "linux-nightly"
+        "linux-default"
       ],
       "results": {
         "sdk_storage_sharing": {
@@ -179,9 +154,7 @@
     "compound_pipeline": {
       "configurations": [
         "macos-default",
-        "macos-nightly",
-        "linux-default",
-        "linux-nightly"
+        "linux-default"
       ],
       "results": {
         "status": "passed",
@@ -200,9 +173,7 @@
     "skinning": {
       "configurations": [
         "macos-default",
-        "macos-nightly",
-        "linux-default",
-        "linux-nightly"
+        "linux-default"
       ],
       "results": {
         "status": "passed",

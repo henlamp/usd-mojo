@@ -14,9 +14,6 @@ def pins(root=ROOT):
     return {
         "openusd": data["dependencies"]["openusd"].removeprefix("=="),
         "mojo": data["pypi-dependencies"]["mojo"].removeprefix("=="),
-        "nightly": data["feature"]["nightly"]["pypi-dependencies"]["mojo"].removeprefix(
-            "=="
-        ),
     }
 
 

@@ -18,6 +18,7 @@ from evidence import source_hash
 from maturity_checks import fixture
 from package import package
 from package_compile import validate
+from scene_batch_corpus_check import compare_corpus
 
 
 def checksum(values):
@@ -324,6 +325,14 @@ def main():
         if args.corpus:
             corpus = args.corpus.resolve()
             receipt = verify(corpus)
+            probe = work / "scene-batch-corpus"
+            require_compile(
+                ROOT / "tests/scene_batch_corpus.mojo", probe,
+                installed / "include", bridge=installed / "lib",
+            )
+            report["scene_batches"] = compare_corpus(corpus, probe)
+            report["scene_batch_binary_sha256"] = hashlib.sha256(probe.read_bytes()).hexdigest()
+            save()
             vehicle = (
                 corpus
                 / "vehicles/full_assets/Vehicles/USD_Mini_Car_Kit/assets/vehicles/vehicleVariants.usda"

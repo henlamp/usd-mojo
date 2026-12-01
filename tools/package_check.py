@@ -1,14 +1,34 @@
 """A foreign project consumes an installed package, then relocates and runs it."""
 
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from build import BUILD, ROOT
 from package import package, compile_installed
+from pxr import Usd
+
+
+def check_documentation_links(installed):
+    documents = [*installed.glob("*.md"), *(installed / "docs").glob("*.md")]
+    for path in documents:
+        text = re.sub(
+            r"^```[^\n]*\n.*?^```[^\n]*$", "", path.read_text(), flags=re.M | re.S
+        )
+        text = re.sub(r"`[^`\n]+`", "", text)
+        for link in re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", text):
+            target = urlsplit(link)
+            if target.scheme or not target.path:
+                continue
+            resolved = (path.parent / target.path).resolve()
+            assert (
+                resolved.is_relative_to(installed.resolve()) and resolved.is_file()
+            ), (path, link)
 
 
 def main():
@@ -25,10 +45,21 @@ def main():
         assert (installed / relative).is_file(), relative
     assert not (installed / "docs/evidence").exists()
     assert not (installed / "docs/PACKAGE_README.md").exists()
+    check_documentation_links(installed)
     with tempfile.TemporaryDirectory(prefix="foreign-project-", dir=BUILD) as temp:
         parent = Path(temp)
         project = parent / "original"
         shutil.copytree(installed, project / "vendor/usd-mojo")
+        examples = re.findall(
+            r"^```mojo\n(.*?)^```", (ROOT / "README.md").read_text(), re.M | re.S
+        )
+        assert len(examples) == 1
+        example = project / "example.mojo"
+        example.write_text(examples[0])
+        compile_installed(project / "vendor/usd-mojo", example, project / "bin/example")
+        subprocess.run([str(project / "bin/example")], cwd=project, check=True)
+        scene = Usd.Stage.Open(str(project / "scene.usda"))
+        assert scene and scene.GetPrimAtPath("/World/Cube").GetTypeName() == "Cube"
         source = project / "consumer.mojo"
         source.write_text("""from std.sys import argv
 from std.testing import assert_equal
@@ -46,9 +77,7 @@ def main() raises:
 """)
         for path in (ROOT / "tests/fixtures").glob("*.usda"):
             shutil.copy2(path, project / path.name)
-        compile_installed(
-            project / "vendor/usd-mojo", source, project / "bin/consumer"
-        )
+        compile_installed(project / "vendor/usd-mojo", source, project / "bin/consumer")
         subprocess.run(
             [str(project / "bin/consumer"), str(project / "composed.usda")], check=True
         )
@@ -97,6 +126,8 @@ def main() raises:
         "manifest": json.loads((installed / "manifest.json").read_text()),
         "checks": [
             "packaged-api-and-license-documents",
+            "packaged-documentation-links",
+            "readme-example",
             "foreign-project-no-source-imports",
             "run-before-and-after-relocation",
             "spaces-in-package-path",

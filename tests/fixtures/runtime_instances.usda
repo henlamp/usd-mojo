@@ -1,6 +1,14 @@
 #usda 1.0
 def Xform "Asset"
 {
+    def Xform "Link" {
+        double3 xformOp:translate = (0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Nested" (
+            instanceable = true
+            prepend references = </NestedSource>
+        ) {}
+    }
     def Mesh "Triangle"
     {
         point3f[] points = [(0,0,0),(1,0,0),(0,1,0)]
@@ -14,6 +22,9 @@ def Xform "Asset"
         )
         int[] primvars:st:indices = [1,2,0]
     }
+}
+def Xform "NestedSource" {
+    def Xform "Tip" {}
 }
 def Material "Material"
 {

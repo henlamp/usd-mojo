@@ -30,22 +30,24 @@ class Updates(unittest.TestCase):
     def test_changed_exact_versions(self):
         old = json.loads((self.root / "conda.recipe/recipe.yaml").read_text())
         apply(
-            {"openusd": "26.11", "mojo": "1.2.0", "nightly": "1.3.0.dev20261101"},
+            {"openusd": "26.11", "mojo": "1.3.0"},
             self.root,
         )
         self.assertEqual(
             pins(self.root),
-            {"openusd": "26.11", "mojo": "1.2.0", "nightly": "1.3.0.dev20261101"},
+            {"openusd": "26.11", "mojo": "1.3.0"},
         )
         new = json.loads((self.root / "conda.recipe/recipe.yaml").read_text())
         self.assertEqual(new["build"]["number"], old["build"]["number"] + 1)
         self.assertEqual(new["package"], old["package"])
-        self.assertIn("mojo-compiler ==1.2.0", new["requirements"]["host"])
+        self.assertIn("mojo-compiler ==1.3.0", new["requirements"]["host"])
 
-    def test_colliding_versions_do_not_cascade(self):
-        old = pins(self.root)
-        apply({"mojo": old["nightly"], "nightly": "1.5.0.dev20261102"}, self.root)
-        self.assertEqual(pins(self.root)["mojo"], old["nightly"])
+    def test_nonrelease_versions_rejected_before_write(self):
+        files = [self.root / name for name in ("pixi.toml", "conda.recipe/recipe.yaml")]
+        before = [path.read_bytes() for path in files]
+        with self.assertRaises(ValueError):
+            apply({"mojo": "1.3.0rc1"}, self.root)
+        self.assertEqual([path.read_bytes() for path in files], before)
 
     def test_shell_input_rejected_before_write(self):
         before = (self.root / "pixi.toml").read_bytes()

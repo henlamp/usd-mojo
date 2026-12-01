@@ -83,9 +83,6 @@ jobs:
       - run: pixi run --locked -e default acceptance --execution-kind native --corpus .local/corpus
         env:
           USD_MOJO_BUILD_DIR: .build/release-acceptance/default
-      - run: pixi run --locked -e nightly acceptance --execution-kind native --corpus .local/corpus
-        env:
-          USD_MOJO_BUILD_DIR: .build/release-acceptance/nightly
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

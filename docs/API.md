@@ -190,7 +190,8 @@ matrix to packed Float32 XYZ points using native SIMD Float64 arithmetic.
 world matrices in traversal order. `geometry_indices()` maps instance paths
 to geometry sources; offset arrays count elements, not scalar components.
 `include_surface_data=True` adds flattened authored normals and `st` UVs with
-per-source interpolation and offset arrays. `parallel=True` opts into SDK
+per-source interpolation and offset arrays. Half and Double vectors narrow to
+Float32 with finite/range checks; blocked values are absent. `parallel=True` opts into SDK
 read-only mesh extraction. Borrowed spans cannot outlive their owner.
 `Stage.bake_mesh(path, level, time)` uses uniform OpenSubdiv refinement (levels
 1–6, Catmull-Clark, Loop or bilinear) and produces local-space triangles with
@@ -295,7 +296,7 @@ Linux applications must supply a current OpenGL 4.5+ context. For local tests,
 The helper is not installed or required by the core library.
 On the qualified WSLg/Mesa 25 stack, `GALLIUM_DRIVER=d3d12` selects hardware
 rendering. The embedding application supplies a registered shared SDK context;
-the exact qualification setup is in [Linux evidence](https://github.com/henlamp/usd-mojo/blob/v0.2.0/docs/evidence/020-linux.json).
+the exact setup is in [Linux evidence](https://github.com/henlamp/usd-mojo/blob/main/docs/evidence/020-linux.json).
 
 Run `pixi run python tools/imaging_check.py` for the one-shot path and
 `pixi run python tools/render_session_check.py` for sequences and buffer reuse. To build
@@ -315,7 +316,7 @@ input edits and saving. `shader(element, target="msl")` generates MSL; use
 Texture-space Metal readbacks own Float32 pixels and lend lifetime-bound spans. These are value-output renders;
 surface materials are evaluated by the separate MaterialX-enabled Hydra path.
 Hydra surface shading is qualified on Metal and NVIDIA/WSLg; see the
-[MaterialX evidence](https://github.com/henlamp/usd-mojo/blob/v0.2.0/docs/evidence/020-materialx.json) for SDK configuration and cases.
+[MaterialX evidence](https://github.com/henlamp/usd-mojo/blob/main/docs/evidence/020-materialx.json) for SDK configuration and cases.
 The MaterialX platform helper uses a hidden window; rendering requires the main
 thread. File access and XML version upgrades follow MaterialX, without an asset
 sandbox. The original file changes only when explicitly saved.

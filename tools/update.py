@@ -25,26 +25,21 @@ def latest():
 
 def apply(versions, root=ROOT):
     old = pins(root)
+    if versions.keys() - old.keys():
+        raise ValueError("Unknown toolchain pin")
     new = dict(old, **{k: v for k, v in versions.items() if v})
     for name, value in new.items():
-        if not re.fullmatch(r"[0-9]+(?:\.[0-9A-Za-z]+)+", value):
+        pattern = (
+            r"[0-9]+\.[0-9]+\.[0-9]+" if name == "mojo" else r"[0-9]+(?:\.[0-9]+)+"
+        )
+        if not re.fullmatch(pattern, value):
             raise ValueError("Invalid " + name + " version")
-    if new["mojo"] == new["nightly"]:
-        raise ValueError("Stable and nightly qualification require distinct pins")
     lines = []
-    section = ""
     for line in (root / "pixi.toml").read_text().splitlines():
-        if line.startswith("["):
-            section = line
         if line.startswith("openusd = "):
             line = 'openusd = "==' + new["openusd"] + '"'
         if line.startswith("mojo = "):
-            key = (
-                "nightly"
-                if section == "[feature.nightly.pypi-dependencies]"
-                else "mojo"
-            )
-            line = 'mojo = "==' + new[key] + '"'
+            line = 'mojo = "==' + new["mojo"] + '"'
         lines.append(line)
     text = "\n".join(lines) + "\n"
     recipe = json.loads((root / "conda.recipe/recipe.yaml").read_text())
@@ -90,7 +85,7 @@ def apply(versions, root=ROOT):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("openusd", "mojo", "nightly"):
+    for option in ("openusd", "mojo"):
         parser.add_argument("--" + option)
     parser.add_argument("--detect", action="store_true")
     parser.add_argument("--latest", action="store_true")
@@ -100,10 +95,6 @@ if __name__ == "__main__":
     else:
         versions = latest() if args.latest else {}
         versions.update(
-            {
-                k: getattr(args, k)
-                for k in ("openusd", "mojo", "nightly")
-                if getattr(args, k)
-            }
+            {k: getattr(args, k) for k in ("openusd", "mojo") if getattr(args, k)}
         )
         print(json.dumps(apply(versions), indent=2))

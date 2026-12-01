@@ -1,0 +1,23 @@
+#usda 1.0
+def Xform "World" {
+    def Mesh "DoubleUV" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+        texCoord2d[] primvars:st = [(0,0), (1,0), (0,1)] (interpolation = "vertex")
+        normal3d[] primvars:normals = [(0,0,1)] (interpolation = "constant")
+    }
+    def Mesh "HalfUV" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+        texCoord2h[] primvars:st = [(0,0), (1,0), (0,1)] (interpolation = "vertex")
+    }
+    def Mesh "BlockedUV" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+        texCoord2f[] primvars:st = None (interpolation = "vertex")
+        normal3f[] normals = None (interpolation = "constant")
+    }
+}
