@@ -36,7 +36,7 @@ def check(directory, compiler, imports):
     binary = work / "splines"
     out = work / "output.usda"
     flat = work / "output.usdc"
-    compiler(ROOT / "tests/splines.mojo", binary, imports)
+    compiler(ROOT / "tests/reference/splines.mojo", binary, imports)
     raw = subprocess.check_output(
         [str(binary), str(fixture), str(out), str(flat)], text=True
     )

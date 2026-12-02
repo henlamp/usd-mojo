@@ -46,7 +46,7 @@ def main():
     original = fixture.read_bytes()
     binary = work / "render"
     require_compile(
-        ROOT / "tests/hydra_materialx.mojo",
+        ROOT / "tests/integration/hydra_materialx.mojo",
         binary,
         ROOT / "src",
         extra_flags=("-Xlinker", "-lusd_mojo_imaging"),
@@ -70,12 +70,11 @@ def main():
     consumer = work / "installed"
     wrong_sdk = subprocess.run(
         [
-            sys.executable,
-            str(installed / "compile.py"),
+            str(installed / "usd-mojo-build"),
             "--imaging",
             "--sdk-prefix",
             sys.prefix,
-            str(ROOT / "tests/hydra_materialx.mojo"),
+            str(ROOT / "tests/integration/hydra_materialx.mojo"),
             "-o",
             str(work / "wrong-sdk"),
         ],
@@ -84,7 +83,7 @@ def main():
     )
     assert wrong_sdk.returncode == 2 and "MaterialX-enabled" in wrong_sdk.stderr
     compile_installed(
-        installed, ROOT / "tests/hydra_materialx.mojo", consumer,
+        installed, ROOT / "tests/integration/hydra_materialx.mojo", consumer,
         imaging=True, sdk_prefix=sdk, materialx_prefix=mx,
     )
     assert run(consumer, "installed") == frames

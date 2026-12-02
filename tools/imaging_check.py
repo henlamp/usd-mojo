@@ -29,7 +29,7 @@ def main():
     del stage
     binary = work / "render"
     require_compile(
-        ROOT / "tests/imaging.mojo",
+        ROOT / "tests/integration/imaging.mojo",
         binary,
         ROOT / "src",
         extra_flags=("-Xlinker", "-lusd_mojo_imaging"),
@@ -50,7 +50,7 @@ def main():
     installed = package(imaging=True)
     packaged_binary = work / "packaged-render"
     compile_installed(
-        installed, ROOT / "tests/imaging.mojo", packaged_binary, imaging=True
+        installed, ROOT / "tests/integration/imaging.mojo", packaged_binary, imaging=True
     )
     packaged_raw = run_renderer(packaged_binary, filename, work / "packaged-render.log", timeout=90)
     assert render_metadata(packaged_raw) == metadata

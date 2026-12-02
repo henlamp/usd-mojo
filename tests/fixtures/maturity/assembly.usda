@@ -1,0 +1,74 @@
+#usda 1.0
+(
+    defaultPrim = "Robot"
+    metersPerUnit = 1
+    subLayers = [
+        @base.usda@,
+        @weaker.usda@
+    ]
+    upAxis = "Z"
+)
+
+over "Model" (
+    prepend inherits = </Class>
+    prepend payload = @payload.usda@</Source>
+    prepend references = @reference.usda@</Source>
+    prepend specializes = </Special>
+    variants = {
+        string design = "default"
+    }
+    prepend variantSets = "design"
+)
+{
+    custom double l_i = 9
+    variantSet "design" = {
+        "default" {
+            custom double i_v = 7
+            custom double v_r = 7
+
+        }
+    }
+}
+
+over "Timed" (
+    prepend references = @reference.usda@</Source> (offset = 10; scale = 2)
+)
+{
+    double batch:hidden = 1
+}
+
+class "Class"
+{
+    custom double i_v = 8
+    custom double l_i = 8
+}
+
+class "Special"
+{
+    custom double p_s = 4
+}
+
+over "Robot"
+{
+    def Xform "Visual" (
+        variants = {
+            string lod = "low"
+        }
+        prepend variantSets = "lod"
+    )
+    {
+        variantSet "lod" = {
+            "high" (
+                prepend payload = @high.usdc@</Asset>
+            ) {
+
+            }
+            "low" (
+                prepend payload = @low.usdc@</Asset>
+            ) {
+
+            }
+        }
+    }
+}
+

@@ -21,3 +21,46 @@ def Xform "World" {
         normal3f[] normals = None (interpolation = "constant")
     }
 }
+def Xform "SurfaceTemplate" {
+    def Mesh "M" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+    }
+}
+def Xform "Inherited" {
+    texCoord2f[] primvars:st = [(0.125,0.875)] (interpolation = "constant")
+    normal3f[] primvars:normals = [(0,0,1)] (interpolation = "constant")
+    def Xform "A" {
+        texCoord2f[] primvars:st = [(0.25,0.75)] (interpolation = "constant")
+        normal3f[] primvars:normals = [(1,0,0)] (interpolation = "constant")
+        def Xform "First" (
+            prepend references = </SurfaceTemplate>
+            instanceable = true
+        ) {}
+        def Xform "Second" (
+            prepend references = </SurfaceTemplate>
+            instanceable = true
+        ) {}
+    }
+    def Xform "B" {
+        texCoord2f[] primvars:st = [(0.5,0.5)] (interpolation = "constant")
+        normal3f[] primvars:normals = [(0,1,0)] (interpolation = "constant")
+        def Xform "First" (
+            prepend references = </SurfaceTemplate>
+            instanceable = true
+        ) {}
+    }
+    def Mesh "Local" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+        texCoord2f[] primvars:st = [(0,0),(1,0),(0,1)] (interpolation = "vertex")
+    }
+    def Mesh "Blocked" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+        texCoord2f[] primvars:st = None (interpolation = "constant")
+    }
+}

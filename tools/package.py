@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,28 @@ def copy_documentation(destination):
     shutil.copytree(ROOT / "accelerators", destination / "accelerators")
 
 
+def install_launcher(location, entry, compiler, *, conda=False):
+    sources = location / "launcher"
+    sources.mkdir(parents=True, exist_ok=True)
+    for name in ("launcher.mojo", "launcher_manifest.mojo", "launcher_sha.mojo"):
+        shutil.copy2(ROOT / "tools" / name, sources / name)
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    manifest_dir = '"$here/../share/usd-mojo"' if conda else '"$here"'
+    entry.write_text(f"""#!/bin/sh
+set -eu
+here=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+location={manifest_dir}
+expected={shlex.quote(compiler)}
+actual=$(mojo --version)
+if [ "$actual" != "$expected" ]; then
+    printf 'usd-mojo: Compiler mismatch: package requires %s; active %s\\n' "$expected" "$actual" >&2
+    exit 2
+fi
+exec mojo run --Werror -I "$location/launcher" "$location/launcher/launcher.mojo" "$location" "$@"
+""")
+    entry.chmod(0o755)
+
+
 def compile_installed(
     directory,
     source,
@@ -41,7 +64,7 @@ def compile_installed(
     materialx_prefix=None,
     includes=(),
 ):
-    command = [sys.executable, str(directory / "compile.py")]
+    command = [str(directory / "usd-mojo-build")]
     if imaging:
         command.append("--imaging")
     if materialx:
@@ -88,7 +111,7 @@ def package(*, imaging: bool = False, materialx: bool = False):
         ],
         check=True,
     )
-    shutil.copy2(ROOT / "tools/package_compile.py", destination / "compile.py")
+    install_launcher(destination, destination / "usd-mojo-build", compiler)
     copy_documentation(destination)
     shutil.copy2(ROOT / "docs/PACKAGE_README.md", destination / "README.md")
     for path in destination.rglob("*"):

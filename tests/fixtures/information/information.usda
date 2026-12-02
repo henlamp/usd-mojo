@@ -1,0 +1,62 @@
+#usda 1.0
+(
+    customLayerData = {
+        int revision = 7
+    }
+    endTimeCode = 12
+    framesPerSecond = 30
+    startTimeCode = 0
+    timeCodesPerSecond = 24
+)
+
+def Xform "World" (
+    customData = {
+        dictionary nested = {
+            string label = "Gruesse"
+        }
+        double weight = 3.5
+    }
+    variants = {
+        string mode = "b"
+    }
+    prepend variantSets = "mode"
+)
+{
+    custom float gain = 1
+    custom float input (
+        doc = "InputDoc"
+    )
+    prepend float input.connect = </World.gain>
+
+    def Xform "Instance" (
+        instanceable = true
+        prepend references = @assets/model.usda@</Asset>
+    )
+    {
+    }
+
+    def Xform "Payload" (
+        prepend payload = @assets/model.usda@</Asset>
+    )
+    {
+    }
+
+    def Xform "Inactive" (
+        active = false
+    )
+    {
+    }
+    variantSet "mode" = {
+        "a" {
+
+        }
+        "b" {
+
+        }
+    }
+}
+
+class "Class"
+{
+}
+

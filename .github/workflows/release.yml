@@ -123,7 +123,7 @@ jobs:
           REQUEST_PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
           REUSE_RUN: ${{ inputs.reuse_run }}
         run: |
-          python3 tests/release_workflow.py
+          python3 tests/unit/test_release_workflow.py
           python3 tools/release_workflow.py request
           cp tools/release_workflow.py "$RUNNER_TEMP/usd-release-workflow.py"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

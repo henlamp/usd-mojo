@@ -78,7 +78,7 @@ jobs:
         run: pixi run --locked -e default acceptance --execution-kind native --corpus .local/corpus
         env:
           USD_MOJO_BUILD_DIR: .build/linux-default
-      - run: pixi exec --spec python=3.12.13 -- python tests/release_cache.py
+      - run: pixi exec --spec python=3.12.13 -- python tests/unit/test_release_cache.py
       - run: pixi exec --spec python=3.12.13 --spec rattler-build=0.76.1 -- python tools/release.py build
       - run: pixi exec --spec python=3.12.13 -- python tools/release.py installed --channel "file://$PWD/.build/distributions"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from build import BUILD, ROOT
@@ -74,8 +73,7 @@ def main():
     assert output.strip() == "96 32 288"
     rejected = subprocess.run(
         [
-            sys.executable,
-            str(installed / "compile.py"),
+            str(installed / "usd-mojo-build"),
             str(ROOT / "examples/tensor_cache.mojo"),
             "-I",
             str(work / "missing"),

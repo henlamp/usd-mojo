@@ -1,8 +1,17 @@
 # SPDX-FileCopyrightText: 2026 henlamp
 # SPDX-License-Identifier: MIT
 from std.sys import argv
+from std.collections import ImmSpan
+from std.memory import bitcast
 from std.testing import assert_equal
 from usd_mojo import Stage, MeshBatch, PhysicsSnapshot, ArticulationSnapshot
+
+
+def surface_hash(values: ImmSpan[Float32, _]) -> UInt64:
+    var result = UInt64(14695981039346656037)
+    for value in values:
+        result = (result ^ UInt64(bitcast[DType.uint32](value))) * UInt64(1099511628211)
+    return result
 
 
 def main() raises:
@@ -11,6 +20,8 @@ def main() raises:
         stage, argv()[2], parallel=True, include_surface_data=True
     )
     var paths = batch.paths()
+    var normal_modes = batch.normal_interpolations()
+    var uv_modes = batch.uv_interpolations()
     for i in range(len(paths)):
         var source = Int(batch.geometry_indices()[i])
         var mesh = stage.mesh_snapshot(paths[i])
@@ -28,6 +39,14 @@ def main() raises:
         var matrix = stage.world_transform(paths[i])
         for j in range(16):
             assert_equal(matrix[j], batch.transforms()[i * 16 + j])
+        var surface = Int(batch.surface_indices()[i])
+        var n0 = Int(batch.normal_offsets()[surface])
+        var n1 = Int(batch.normal_offsets()[surface + 1])
+        var u0 = Int(batch.uv_offsets()[surface])
+        var u1 = Int(batch.uv_offsets()[surface + 1])
+        print(String("SURFACE\t", paths[i], "\t", surface, "\t", normal_modes[surface],
+                     "\t", n1-n0, "\t", surface_hash(batch.normals()[3*n0:3*n1]),
+                     "\t", uv_modes[surface], "\t", u1-u0, "\t", surface_hash(batch.uvs()[2*u0:2*u1])))
     print(
         String(
             "MESH\t",

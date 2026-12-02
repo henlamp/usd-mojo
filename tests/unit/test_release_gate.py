@@ -9,9 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from acceptance import EXPECTED_CHECKS
-from build import BUILD, ROOT
 from evidence import source_hash
 from release_gate import gate, require_release_acceptance
 import release
@@ -253,19 +252,4 @@ class ReleaseEvidence(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    result = unittest.TextTestRunner(verbosity=2).run(
-        unittest.defaultTestLoader.loadTestsFromTestCase(ReleaseEvidence)
-    )
-    BUILD.mkdir(parents=True, exist_ok=True)
-    (BUILD / "release-gate-tests.json").write_text(
-        json.dumps(
-            {
-                "completed": result.wasSuccessful(),
-                "source_sha256": source_hash(ROOT),
-                "tests": result.testsRun,
-            },
-            indent=2,
-        )
-        + "\n"
-    )
-    raise SystemExit(0 if result.wasSuccessful() else 1)
+    unittest.main()

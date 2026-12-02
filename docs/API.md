@@ -189,8 +189,10 @@ matrix to packed Float32 XYZ points using native SIMD Float64 arithmetic.
 `MeshBatch(stage, root, time)` owns unique mesh geometry, local topology and
 world matrices in traversal order. `geometry_indices()` maps instance paths
 to geometry sources; offset arrays count elements, not scalar components.
-`include_surface_data=True` adds flattened authored normals and `st` UVs with
-per-source interpolation and offset arrays. Half and Double vectors narrow to
+`include_surface_data=True` adds flattened resolved normals and `st` UVs, including
+inherited constant primvars. `surface_indices()` maps each instance to its surface
+record in the normal/UV offset and interpolation arrays; geometry still shares
+prototype topology even when inherited surface values differ. Half and Double vectors narrow to
 Float32 with finite/range checks; blocked values are absent. `parallel=True` opts into SDK
 read-only mesh extraction. Borrowed spans cannot outlive their owner.
 `Stage.bake_mesh(path, level, time)` uses uniform OpenSubdiv refinement (levels
@@ -301,7 +303,7 @@ the exact setup is in [Linux evidence](https://github.com/henlamp/usd-mojo/blob/
 Run `pixi run python tools/imaging_check.py` for the one-shot path and
 `pixi run python tools/render_session_check.py` for sequences and buffer reuse. To build
 an archive with the renderer, run `pixi run python tools/package.py --imaging` and
-compile its consumer with `compile.py --imaging`. Plugin availability depends on
+compile its consumer with `usd-mojo-build --imaging`. Plugin availability depends on
 the installed SDK; platform results apply to the recorded driver and SDK setup.
 
 See [compatibility](COMPATIBILITY.md) for error categories,

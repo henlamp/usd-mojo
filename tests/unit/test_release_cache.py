@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import release
-from conda_install import ENTRYPOINT_SCRIPT
+from package import install_launcher
 
 
 class InstallationTests(unittest.TestCase):
@@ -128,14 +128,18 @@ class InstalledEntrypoint(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         prefix = Path(temporary.name) / 'isolated prefix'
         executable = prefix / 'bin/usd-mojo-build'
-        compiler = prefix / 'share/usd-mojo/compile.py'
-        executable.parent.mkdir(parents=True)
-        compiler.parent.mkdir(parents=True)
-        executable.write_text(ENTRYPOINT_SCRIPT)
-        compiler.write_text('import sys\nprint("|".join(sys.argv[1:]))\n')
-        # Run the actual generated launcher with Python's isolated search path.
+        compiler = prefix / 'bin/mojo'
+        install_launcher(prefix / 'share/usd-mojo', executable, 'Mojo 1.2.0 (test)', conda=True)
+        compiler.write_text('''#!/bin/sh
+if [ "$1" = "--version" ]; then echo "Mojo 1.2.0 (test)"; exit 0; fi
+test "$1" = run && test -f "$5" || exit 1
+shift 6
+printf '%s|%s|%s\\n' "$1" "$2" "$3"
+''')
+        compiler.chmod(0o755)
         result = subprocess.check_output(
-            [sys.executable, '-I', str(executable), 'scene with spaces.mojo', '-o', 'consumer'],
+            [str(executable), 'scene with spaces.mojo', '-o', 'consumer'],
+            env=dict(os.environ, PATH=str(compiler.parent) + ':' + os.environ['PATH']),
             text=True,
         )
         self.assertEqual(result.strip(), 'scene with spaces.mojo|-o|consumer')

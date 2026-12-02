@@ -28,6 +28,9 @@ def main() raises:
     with device.geometry_indices.map_to_host() as values:
         assert_equal(values[0], 0)
         assert_equal(values[1], 0)
+    with device.surface_indices.map_to_host() as values:
+        assert_equal(values[0], batch.surface_indices()[0])
+        assert_equal(values[1], batch.surface_indices()[1])
     with device.point_offsets.map_to_host() as values:
         assert_equal(values[1], 3)
     with device.uvs.map_to_host() as values:
@@ -60,6 +63,15 @@ def main() raises:
     var empty_device = DeviceSceneBuffers(ctx, empty)
     assert_equal(len(empty_device.points), 0)
     assert_equal(len(empty_device.transforms), 0)
+    var surface_stage = Stage(argv()[3])
+    var inherited = MeshBatch(surface_stage, "/Inherited", include_surface_data=True)
+    var inherited_device = DeviceSceneBuffers(ctx, inherited)
+    with inherited_device.surface_indices.map_to_host() as values:
+        for i in range(len(values)):
+            assert_equal(values[i], inherited.surface_indices()[i])
+    with inherited_device.uvs.map_to_host() as values:
+        for i in range(len(values)):
+            assert_equal(values[i], inherited.uvs()[i])
     print(
         "PASS device scene buffers",
         ctx.api(),

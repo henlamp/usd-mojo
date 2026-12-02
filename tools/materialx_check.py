@@ -62,7 +62,7 @@ def main():
     local_fixture.with_name(local_fixture.name + ".malformed").write_text("<materialx><broken>")
     binary = work / "materialx"
     require_compile(
-        ROOT / "tests/materialx.mojo",
+        ROOT / "tests/integration/materialx.mojo",
         binary,
         ROOT / "src",
         extra_flags=("-Xlinker", "-lusd_mojo_materialx"),
@@ -100,7 +100,7 @@ def main():
             target + " source differs from independent SDK"
         )
     require_rejection(
-        ROOT / "tests/reject_materialx_escape.mojo",
+        ROOT / "tests/compile_fail/reject_materialx_escape.mojo",
         work / "rejected",
         ROOT / "src",
         diagnostics=("origin", "lifetime", "escape"),
@@ -109,7 +109,7 @@ def main():
     installed = package(materialx=True)
     packaged = work / "packaged"
     compile_installed(
-        installed, ROOT / "tests/materialx.mojo", packaged,
+        installed, ROOT / "tests/integration/materialx.mojo", packaged,
         materialx=True, materialx_prefix=prefix,
     )
     installed_sources, installed_frames = run(packaged, "installed")

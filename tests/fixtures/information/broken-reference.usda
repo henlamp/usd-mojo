@@ -1,0 +1,8 @@
+#usda 1.0
+
+def "Bad" (
+    prepend references = @missing.usda@
+)
+{
+}
+

@@ -69,7 +69,7 @@ def check(directory, compile_consumer, root, imports):
     work = directory / "skinning"
     work.mkdir()
     binary = work / "skinning"
-    compile_consumer(root / "tests/skinning.mojo", binary, imports)
+    compile_consumer(root / "tests/reference/skinning.mojo", binary, imports)
     components, samples = 0, 0
     for mode in (*VALID, *INVALID):
         path = work / (mode + ".usda")

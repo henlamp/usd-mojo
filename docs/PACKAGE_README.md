@@ -3,9 +3,9 @@
 This archive contains a compiler/platform-specific Mojo module and the native
 OpenUSD bridge. The core archive has no physics engine or renderer dependency.
 Archives with the `-imaging` suffix add the optional Hydra library; link them
-with `compile.py --imaging` to use `usd_mojo.imaging`.
+with `usd-mojo-build --imaging` to use `usd_mojo.imaging`.
 Archives with `-materialx` add `usd_mojo.materialx`;
-use `compile.py --materialx --materialx-prefix PATH` with MaterialX 1.39.5.
+use `usd-mojo-build --materialx --materialx-prefix PATH` with MaterialX 1.39.5.
 Hydra MaterialX archives additionally require their matching `--sdk-prefix`;
 the optional SDK's source/patch identity is checked before compilation.
 
@@ -13,7 +13,7 @@ Activate the matching Mojo/OpenUSD environment, unpack the package as
 `vendor/usd-mojo`, and compile a program in your project:
 
 ```sh
-python vendor/usd-mojo/compile.py consumer.mojo -o bin/consumer
+vendor/usd-mojo/usd-mojo-build consumer.mojo -o bin/consumer
 ./bin/consumer scene.usda
 ```
 
@@ -21,7 +21,7 @@ To provision dependencies, use the pinned Pixi environment from the
 [usd-mojo repository](https://github.com/henlamp/usd-mojo). This archive does not
 bundle OpenUSD or the compiler. Their exact versions and the platform are in
 `manifest.json`. A custom SDK prefix can be passed with `--sdk-prefix` or
-`USD_MOJO_SDK_PREFIX`; otherwise the active Python environment supplies it.
+`USD_MOJO_SDK_PREFIX`; otherwise the activated environment supplies it.
 The Conda SDK requires its matching CPython shared library.
 
 The helper rejects compiler/platform/SDK mismatches and modified components.

@@ -5,7 +5,7 @@ import hashlib
 from unittest.mock import patch
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from config import ROOT, pins
 from update import apply
 import generate

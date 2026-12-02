@@ -4,13 +4,14 @@
 #include <pxr/base/gf/vec2d.h>
 #include <pxr/base/gf/vec2h.h>
 #include <pxr/base/gf/vec3h.h>
+#include <tuple>
 #include <type_traits>
 
 namespace {
 struct MeshBatchOwner {
     std::vector<std::string> paths, sources, normal_modes, uv_modes;
     std::vector<float> points, normals, uvs;
-    std::vector<int32_t> counts, indices, geometry;
+    std::vector<int32_t> counts, indices, geometry, surface_indices;
     std::vector<int64_t> point_offsets{0}, face_offsets{0}, index_offsets{0};
     std::vector<int64_t> normal_offsets{0}, uv_offsets{0};
     std::vector<double> matrices;
@@ -24,6 +25,48 @@ struct SurfaceData {
     VtVec2fArray uvs;
     TfToken normal_mode, uv_mode;
 };
+struct SurfaceRequest {
+    int32_t geometry = 0;
+    UsdGeomPrimvar normals, uv;
+    UsdAttribute builtin_normals;
+    TfToken builtin_mode;
+};
+// Resolve on the instance path, not its prototype: an instance can inherit a
+// different constant primvar from an ancestor outside the prototype.
+SurfaceRequest resolve_surface(const UsdPrim &prim, int32_t geometry) {
+    UsdGeomPrimvarsAPI api(prim);
+    UsdGeomMesh mesh(prim);
+    SurfaceRequest result;
+    result.geometry = geometry;
+    result.normals = api.FindPrimvarWithInheritance(TfToken("normals"));
+    if (!result.normals || !result.normals.GetAttr().HasAuthoredValueOpinion()) {
+        result.normals = UsdGeomPrimvar();
+        if (mesh.GetNormalsAttr().HasAuthoredValueOpinion()) {
+            result.builtin_normals = mesh.GetNormalsAttr();
+            result.builtin_mode = mesh.GetNormalsInterpolation();
+        }
+    }
+    result.uv = api.FindPrimvarWithInheritance(TfToken("st"));
+    if (result.uv && !result.uv.GetAttr().HasAuthoredValueOpinion())
+        result.uv = UsdGeomPrimvar();
+    return result;
+}
+SdfPath surface_attribute_key(const UsdAttribute &attr) {
+    if (!attr)
+        return SdfPath();
+    auto prim = attr.GetPrim();
+    // Attribute opinions inside a native instance are shared. Opinions on
+    // different instance roots or external ancestors must stay distinct.
+    if (prim.IsInstanceProxy())
+        return prim.GetPrimInPrototype().GetPath().AppendProperty(attr.GetName());
+    return attr.GetPath();
+}
+using SurfaceKey = std::tuple<int32_t, SdfPath, SdfPath>;
+SurfaceKey surface_key(const SurfaceRequest &request) {
+    return {request.geometry,
+            surface_attribute_key(request.normals ? request.normals.GetAttr() : request.builtin_normals),
+            surface_attribute_key(request.uv ? request.uv.GetAttr() : UsdAttribute())};
+}
 template <class Out, class In, int N>
 VtArray<Out> narrow_surface(const VtArray<In> &input) {
     VtArray<Out> output;
@@ -73,29 +116,25 @@ size_t attribute_count(const MeshOwner &m, const TfToken &mode) {
         return m.indices.size();
     throw BridgeError(ErrorKind::Unsupported, "Unsupported mesh attribute interpolation");
 }
-SurfaceData capture_surface(const UsdPrim &prim, UsdTimeCode time, const MeshOwner &m) {
+SurfaceData capture_surface(const SurfaceRequest &request, UsdTimeCode time, const MeshOwner &m) {
     TfErrorMark diagnostics;
-    UsdGeomMesh mesh(prim);
-    UsdGeomPrimvarsAPI api(prim);
     SurfaceData result;
     VtValue value;
-    auto normals = api.GetPrimvar(TfToken("normals"));
-    if (normals && normals.GetAttr().HasAuthoredValueOpinion()) {
-        if (flatten_surface(normals, time, value)) {
+    if (request.normals) {
+        if (flatten_surface(request.normals, time, value)) {
             result.normals = surface_array<GfVec3f, GfVec3d, GfVec3h, 3>(value);
-            result.normal_mode = normals.GetInterpolation();
+            result.normal_mode = request.normals.GetInterpolation();
         }
-    } else if (mesh.GetNormalsAttr().HasAuthoredValueOpinion()) {
-        if (mesh.GetNormalsAttr().Get(&value, time)) {
+    } else if (request.builtin_normals) {
+        if (request.builtin_normals.Get(&value, time)) {
             result.normals = surface_array<GfVec3f, GfVec3d, GfVec3h, 3>(value);
-            result.normal_mode = mesh.GetNormalsInterpolation();
+            result.normal_mode = request.builtin_mode;
         }
     }
-    auto uv = api.GetPrimvar(TfToken("st"));
-    if (uv && uv.GetAttr().HasAuthoredValueOpinion()) {
-        if (flatten_surface(uv, time, value)) {
+    if (request.uv) {
+        if (flatten_surface(request.uv, time, value)) {
             result.uvs = surface_array<GfVec2f, GfVec2d, GfVec2h, 2>(value);
-            result.uv_mode = uv.GetInterpolation();
+            result.uv_mode = request.uv.GetInterpolation();
         }
     }
     if (!result.normal_mode.IsEmpty())
@@ -126,7 +165,7 @@ USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, i
         if (proxies)
             predicate = UsdTraverseInstanceProxies();
         std::map<SdfPath, int32_t> keys;
-        std::vector<UsdPrim> unique;
+        std::vector<UsdPrim> unique, instances;
         for (const auto &p : UsdPrimRange(start, predicate)) {
             if (!UsdGeomMesh(p))
                 continue;
@@ -141,17 +180,52 @@ USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, i
             }
             result->paths.push_back(p.GetPath().GetString());
             result->geometry.push_back(inserted.first->second);
+            if (surface)
+                instances.push_back(p);
             const auto offset = result->matrices.size();
             result->matrices.resize(offset + 16);
             copy_matrix(result->matrices.data() + offset, cache.GetLocalToWorldTransform(p));
         }
         std::vector<MeshOwner> meshes(unique.size());
-        std::vector<SurfaceData> surfaces(unique.size());
         capture_batch(unique.size(), parallel, [&](size_t i) {
             meshes[i] = capture_mesh(unique[i], time);
-            if (surface)
-                surfaces[i] = capture_surface(unique[i], time, meshes[i]);
         });
+        // Keep the first surface slot aligned with each geometry for the
+        // ordinary one-surface case. Extra inherited variants never duplicate
+        // point or topology storage.
+        std::vector<SurfaceRequest> requests(unique.size());
+        result->surface_indices = result->geometry;
+        if (surface) {
+            std::vector<bool> assigned(unique.size(), false);
+            std::map<SurfaceKey, int32_t> surface_keys;
+            for (size_t i = 0; i < instances.size(); ++i) {
+                auto geometry = result->geometry[i];
+                auto request = resolve_surface(instances[i], geometry);
+                auto key = surface_key(request);
+                auto found = surface_keys.find(key);
+                if (found != surface_keys.end()) {
+                    result->surface_indices[i] = found->second;
+                    continue;
+                }
+                int32_t index = geometry;
+                if (!assigned[geometry]) {
+                    assigned[geometry] = true;
+                    requests[geometry] = std::move(request);
+                } else {
+                    require(requests.size() < size_t(INT32_MAX), "Too many surface variants",
+                            ErrorKind::Resource);
+                    index = int32_t(requests.size());
+                    requests.push_back(std::move(request));
+                }
+                surface_keys.emplace(std::move(key), index);
+                result->surface_indices[i] = index;
+            }
+        }
+        std::vector<SurfaceData> surfaces(requests.size());
+        if (surface)
+            capture_batch(requests.size(), parallel, [&](size_t i) {
+                surfaces[i] = capture_surface(requests[i], time, meshes[requests[i].geometry]);
+            });
         size_t points = 0, faces = 0, indices = 0;
         for (const auto &m : meshes) {
             require(m.points.size() <= size_t(INT64_MAX / 3) - points &&
@@ -167,7 +241,6 @@ USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, i
         result->indices.reserve(indices);
         for (size_t i = 0; i < meshes.size(); ++i) {
             const auto &m = meshes[i];
-            const auto &s = surfaces[i];
             for (const auto &p : m.points)
                 for (int axis = 0; axis < 3; ++axis)
                     result->points.push_back(p[axis]);
@@ -176,6 +249,8 @@ USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, i
             result->point_offsets.push_back(int64_t(result->points.size() / 3));
             result->face_offsets.push_back(int64_t(result->counts.size()));
             result->index_offsets.push_back(int64_t(result->indices.size()));
+        }
+        for (const auto &s : surfaces) {
             for (const auto &n : s.normals)
                 for (int axis = 0; axis < 3; ++axis)
                     result->normals.push_back(n[axis]);
@@ -211,7 +286,7 @@ USDM_API int32_t usdm_mesh_batch_info(uint64_t h, uint64_t *out, int64_t size) n
             auto &b = mesh_batch_owner(h);
             write_batch_buffers(out, size, b.points, b.counts, b.indices, b.point_offsets,
                                 b.face_offsets, b.index_offsets, b.geometry, b.matrices, b.normals,
-                                b.uvs, b.normal_offsets, b.uv_offsets);
+                                b.uvs, b.normal_offsets, b.uv_offsets, b.surface_indices);
             return int32_t(0);
         },
         int32_t(-1));

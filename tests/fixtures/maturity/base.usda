@@ -1,0 +1,11 @@
+#usda 1.0
+
+def Xform "Robot"
+{
+    custom double order = 1
+}
+
+def Xform "Model"
+{
+}
+

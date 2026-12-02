@@ -6,23 +6,39 @@ import json
 import platform
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from build import BUILD, ROOT
 from evidence import source_hash
 
-EXPECTED_CHECKS = {
-    "sdk": "verification.json",
-    "hardening": "hardening.json",
-    "applications": "applications/acceptance.json",
-    "workloads": "workloads/acceptance.json",
-    "release_gate_tests": "release-gate-tests.json",
-    "native_benchmark": "native-benchmarks/benchmark.json",
-    "sdk_benchmark": "benchmarks/benchmark.json",
-    "scene_handoff_benchmark": "scene-benchmarks/benchmark.json",
-    "mutation_array_benchmark": "mutation-array-benchmarks/benchmark.json",
-    "package": "package-verification.json",
-}
+CHECKS = (
+    ("sdk", "verification.json", "tools/check.py"),
+    ("hardening", "hardening.json", "tools/hardening.py"),
+    ("applications", "applications/acceptance.json", "tools/applications_check.py"),
+    ("workloads", "workloads/acceptance.json", "tools/workloads_check.py"),
+    ("release_gate_tests", "release-gate-tests.json", "tests/unit"),
+    ("native_benchmark", "native-benchmarks/benchmark.json", "benchmarks/native_views.py"),
+    ("sdk_benchmark", "benchmarks/benchmark.json", "benchmarks/run.py"),
+    ("scene_handoff_benchmark", "scene-benchmarks/benchmark.json", "benchmarks/scene_handoff.py"),
+    ("mutation_array_benchmark", "mutation-array-benchmarks/benchmark.json", "benchmarks/mutations_and_arrays.py"),
+    ("package", "package-verification.json", "tools/package_check.py"),
+)
+EXPECTED_CHECKS = {name: artifact for name, artifact, _ in CHECKS}
+
+
+def archive_previous():
+    paths = [BUILD / "acceptance.json"]
+    for name, artifact, _ in CHECKS:
+        paths.extend((BUILD / artifact, BUILD / f"{name}.log"))
+    existing = [path for path in paths if path.is_file()]
+    if not existing:
+        return
+    previous = Path(tempfile.mkdtemp(prefix="previous-acceptance-", dir=BUILD))
+    for path in existing:
+        destination = previous / path.relative_to(BUILD)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(destination)
 
 
 def main():
@@ -41,47 +57,34 @@ def main():
         "execution_kind": args.execution_kind,
         "system": sys.platform,
         "machine": platform.machine(),
-        "compiler": subprocess.check_output(["mojo", "--version"], text=True).strip(),
         "checks": {},
     }
     target = BUILD / "acceptance.json"
 
     def save():
-        target.write_text(json.dumps(report, indent=2) + "\n")
+        temporary = target.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(report, indent=2) + "\n")
+        temporary.replace(target)
 
+    archive_previous()
     save()
-    commands = {
-        "sdk": ["tools/check.py"],
-        "hardening": ["tools/hardening.py"],
-        "applications": [
-            "tools/applications_check.py",
-            *[item for path in args.asset for item in ["--asset", str(path)]],
-        ],
-        "workloads": [
-            "tools/workloads_check.py",
-            *(["--corpus", str(args.corpus)] if args.corpus else []),
-        ],
-        "release_gate_tests": ["tests/release_gate.py"],
-        "native_benchmark": ["benchmarks/native_views.py"],
-        "sdk_benchmark": [
-            "benchmarks/run.py", "--build-dir", str(BUILD / "benchmarks"), "--small",
-        ],
-        "scene_handoff_benchmark": ["benchmarks/scene_handoff.py"],
-        "mutation_array_benchmark": ["benchmarks/mutations_and_arrays.py"],
-        "package": ["tools/package_check.py"],
+    extra_args = {
+        "applications": [item for path in args.asset for item in ("--asset", str(path))],
+        "workloads": ["--corpus", str(args.corpus)] if args.corpus else [],
+        "sdk_benchmark": ["--build-dir", str(BUILD / "benchmarks"), "--small"],
     }
-    assert commands.keys() == EXPECTED_CHECKS.keys()
     try:
-        for name, command in commands.items():
-            artifact = EXPECTED_CHECKS[name]
+        report["compiler"] = subprocess.check_output(["mojo", "--version"], text=True).strip()
+        for name, artifact, script in CHECKS:
             log = BUILD / f"{name}.log"
             with log.open("w") as output:
                 result = subprocess.run(
-                    [sys.executable, *command],
+                    [sys.executable, script, *extra_args.get(name, ())],
                     cwd=ROOT,
                     stdout=output,
                     stderr=subprocess.STDOUT,
                     check=False,
+                    timeout=3600,
                 )
             entry = {
                 "exit_code": result.returncode,
@@ -92,27 +95,20 @@ def main():
             if result.returncode:
                 raise RuntimeError(f"{name} failed: {log}")
             data = json.loads((BUILD / artifact).read_text())
-            assert data.get("status") == "passed" or data.get("completed") is True, (
-                name,
-                "incomplete report",
-            )
+            if not (data.get("status") == "passed" or data.get("completed") is True):
+                raise RuntimeError(f"{name}: incomplete report")
             digest = data.get(
                 "source_sha256", data.get("manifest", {}).get("source_sha256")
             )
-            assert digest == initial, (
-                name,
-                "source identity mismatch",
-                digest,
-                initial,
-            )
+            if digest != initial:
+                raise RuntimeError(f"{name}: source identity mismatch: {digest} != {initial}")
             entry["artifact"] = artifact
             entry["artifact_sha256"] = hashlib.sha256(
                 (BUILD / artifact).read_bytes()
             ).hexdigest()
             print(name + ": passed", flush=True)
-        assert source_hash(ROOT) == initial, (
-            "Source/config/checks changed during acceptance"
-        )
+        if source_hash(ROOT) != initial:
+            raise RuntimeError("Source/config/checks changed during acceptance")
         report["completed"] = True
     except Exception as error:
         report["error"] = str(error)

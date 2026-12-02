@@ -33,6 +33,9 @@ pixi run usd-mojo-build example.mojo -o example
 pixi run ./example
 ```
 
+`usd-mojo-build` runs its package validation and compiler invocation in Mojo.
+The OpenUSD SDK retains its own runtime dependencies.
+
 To open an existing scene, omit `create=True`.
 
 Version 0.3.0 targets Mojo 1.2.0 and OpenUSD 26.08 on macOS ARM64 and Linux x86-64.

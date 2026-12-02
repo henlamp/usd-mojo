@@ -13,12 +13,12 @@ from pxr import Gf, Usd, UsdGeom
 def check_consumers(work, imports, accelerators, *, bridge=None, benchmark=False):
     cases = (
         ("gpu_geometry", ["composed.usda"], ["--benchmark"] if benchmark else []),
-        ("gpu_scene_buffers", ["runtime_instances.usda", "batched_scene.usda"], []),
+        ("gpu_scene_buffers", ["runtime_instances.usda", "batched_scene.usda", "surface_types.usda"], []),
     )
     for name, fixtures, flags in cases:
         binary = work / name
         require_compile(
-            ROOT / "tests" / f"{name}.mojo",
+            ROOT / "tests/integration" / f"{name}.mojo",
             binary,
             imports,
             bridge=bridge,

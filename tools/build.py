@@ -15,7 +15,7 @@ BUILD = (
 )
 
 
-def build(*, imaging: bool = False, materialx: bool = False) -> Path:
+def build(*, imaging: bool = False, materialx: bool = False, native_tests: bool = False) -> Path:
     generate(check=True)
     BUILD.mkdir(parents=True, exist_ok=True)
     sdk_prefix = Path(os.environ.get("USD_MOJO_SDK_PREFIX", sys.prefix)).resolve()
@@ -49,6 +49,7 @@ def build(*, imaging: bool = False, materialx: bool = False) -> Path:
             "-DCMAKE_BUILD_TYPE=Release",
             f"-DUSD_MOJO_IMAGING={'ON' if imaging else 'OFF'}",
             f"-DUSD_MOJO_MATERIALX={'ON' if materialx else 'OFF'}",
+            f"-DUSD_MOJO_TESTS={'ON' if native_tests else 'OFF'}",
             f"-DUSD_MOJO_GL_TEST_CONTEXT={'ON' if os.environ.get('USD_MOJO_TEST_GL_CONTEXT') else 'OFF'}",
         ],
         check=True,
@@ -75,6 +76,8 @@ def compile_consumer(
     bridge: Path | None = None,
     extra_flags: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess:
+    if not source.is_file():
+        raise FileNotFoundError(source)
     return subprocess.run(
         [
             "mojo",
@@ -90,6 +93,7 @@ def compile_consumer(
         ],
         text=True,
         capture_output=True,
+        timeout=1200,
         check=False,
     )
 
@@ -137,7 +141,7 @@ def lifetime_metrics(directory: Path, *, shared: bool = False) -> Path:
             "c++",
             "-std=c++17",
             *flags,
-            str(ROOT / "tests/lifetime_metrics.cpp"),
+            str(ROOT / "tests/integration/lifetime_metrics.cpp"),
             "-o",
             str(output),
         ],

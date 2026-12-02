@@ -116,7 +116,7 @@ def check(directory, compiler, imports, bridge):
     assert known <= {r[0] for r in rows}
     stage.GetRootLayer().Save()
     binary = work / "catalog"
-    compiler(ROOT / "tests/catalog.mojo", binary, imports)
+    compiler(ROOT / "tests/reference/catalog.mojo", binary, imports)
     raw = subprocess.check_output(
         [
             str(binary),

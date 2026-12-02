@@ -84,7 +84,7 @@ def main():
     fixtures(work)
     binary = work / "render"
     require_compile(
-        ROOT / "tests/surface_pipeline.mojo",
+        ROOT / "tests/integration/surface_pipeline.mojo",
         binary,
         ROOT / "src",
         extra_flags=(
@@ -142,7 +142,7 @@ def main():
     installed = package(imaging=True, materialx=True)
     consumer = work / "installed"
     compile_installed(
-        installed, ROOT / "tests/surface_pipeline.mojo", consumer,
+        installed, ROOT / "tests/integration/surface_pipeline.mojo", consumer,
         imaging=True, materialx=True, sdk_prefix=sdk, materialx_prefix=mx,
     )
     for name in reports:

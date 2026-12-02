@@ -5,21 +5,12 @@ import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 from config import pins, sdk_version
 from generate import generate
-from package import copy_documentation
-
-
-ENTRYPOINT_SCRIPT = """#!/usr/bin/env python3
-from pathlib import Path
-import runpy
-
-runpy.run_path(str(Path(__file__).resolve().parents[1] / "share/usd-mojo/compile.py"), run_name="__main__")
-"""
+from package import copy_documentation, install_launcher
 
 
 def main():
@@ -64,11 +55,8 @@ def main():
     share = prefix / "share/usd-mojo"
     share.mkdir(parents=True, exist_ok=True)
     copy_documentation(share)
-    shutil.copy2(root / "tools/package_compile.py", share / "compile.py")
     executable = prefix / "bin/usd-mojo-build"
-    executable.parent.mkdir(exist_ok=True)
-    executable.write_text(ENTRYPOINT_SCRIPT)
-    executable.chmod(0o755)
+    install_launcher(share, executable, compiler, conda=True)
     bridge = (
         prefix
         / "lib"
@@ -106,7 +94,7 @@ def main():
                     check=True,
                 )
         subprocess.run(["codesign", "--force", "--sign", "-", str(bridge)], check=True)
-    owned = [modules / "usd_mojo.mojoc", bridge]
+    owned = [modules / "usd_mojo.mojoc", bridge, executable]
     owned.extend(p for p in share.rglob("*") if p.is_file())
     for path in owned:
         if re.search(rb"/(?:Users|home)/[A-Za-z0-9_.-]+/", path.read_bytes()):

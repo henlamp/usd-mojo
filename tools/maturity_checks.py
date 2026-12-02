@@ -6,6 +6,7 @@ import gc
 import hashlib
 import json
 import math
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,39 +14,8 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdValidation, Vt
 
 
 def fixture(work):
-    (work / "unregistered-source.usda").write_text(
-        '#usda 1.0\ndef Xform "Asset" {\n def Scope "Child" (vendorFlag = "preserved") {}\n}\n'
-    )
-    (work / "instance-unregistered.usda").write_text(
-        '#usda 1.0\ndef Xform "World" (prepend references = @unregistered-source.usda@</Asset>\ninstanceable = true) {}\n'
-    )
-    (work / "unregistered.usda").write_text(
-        '#usda 1.0\ndef Xform "World" (vendorFlag = "preserved") {}\n'
-    )
-    (work / "inactive-unregistered.usda").write_text(
-        '#usda 1.0\ndef Xform "World" (active = false\nvendorFlag = "preserved") {}\n'
-    )
-    (work / "property-unregistered.usda").write_text(
-        '#usda 1.0\ndef Xform "World" {\n custom double gain = 1 (vendorFlag = "preserved")\n}\n'
-    )
-    for name, gain in (("base", 1), ("weaker", 2)):
-        stage = Usd.Stage.CreateNew(str(work / (name + ".usda")))
-        UsdGeom.Xform.Define(stage, "/Robot").GetPrim().CreateAttribute(
-            "order", Sdf.ValueTypeNames.Double
-        ).Set(gain)
-        UsdGeom.Xform.Define(stage, "/Model")
-        stage.GetRootLayer().Save()
-    for name, values in (
-        ("reference", {"v_r": 6.0, "r_p": 6.0}),
-        ("payload", {"r_p": 5.0, "p_s": 5.0}),
-    ):
-        stage = Usd.Stage.CreateNew(str(work / (name + ".usda")))
-        prim = stage.DefinePrim("/Source", "Xform")
-        for key, value in values.items():
-            prim.CreateAttribute(key, Sdf.ValueTypeNames.Double).Set(value)
-        prim.CreateRelationship("batch:conflict").SetTargets(["/Source"])
-        prim.CreateRelationship("batch:hidden").SetTargets(["/Source"])
-        stage.GetRootLayer().Save()
+    source = Path(__file__).resolve().parents[1] / "tests/fixtures/maturity"
+    shutil.copytree(source, work, dirs_exist_ok=True)
     for name, count in (("low", 3), ("high", 300000)):
         stage = Usd.Stage.CreateNew(str(work / (name + ".usdc")))
         UsdGeom.Xform.Define(stage, "/Asset")
@@ -61,53 +31,6 @@ def fixture(work):
         mesh.CreateFaceVertexCountsAttr([3] * (count // 3))
         mesh.CreateFaceVertexIndicesAttr(list(range(count)))
         stage.GetRootLayer().Save()
-    stage = Usd.Stage.CreateNew(str(work / "assembly.usda"))
-    stage.GetRootLayer().subLayerPaths = ["base.usda", "weaker.usda"]
-    model = stage.OverridePrim("/Model")
-    model.GetReferences().AddReference("reference.usda", "/Source")
-    stage.OverridePrim("/Timed").GetReferences().AddReference(
-        Sdf.Reference("reference.usda", "/Source", Sdf.LayerOffset(10, 2))
-    )
-    Sdf.AttributeSpec(stage.GetRootLayer().GetPrimAtPath("/Timed"), "batch:hidden", Sdf.ValueTypeNames.Double).default = 1
-    model.GetPayloads().AddPayload("payload.usda", "/Source")
-    inherited = stage.CreateClassPrim("/Class")
-    for name in ("l_i", "i_v"):
-        inherited.CreateAttribute(name, Sdf.ValueTypeNames.Double).Set(8)
-    model.GetInherits().AddInherit("/Class")
-    special = stage.CreateClassPrim("/Special")
-    special.CreateAttribute("p_s", Sdf.ValueTypeNames.Double).Set(4)
-    model.GetSpecializes().AddSpecialize("/Special")
-    variants = model.GetVariantSets().AddVariantSet("design")
-    variants.AddVariant("default")
-    variants.SetVariantSelection("default")
-    with variants.GetVariantEditContext():
-        for name in ("i_v", "v_r"):
-            model.CreateAttribute(name, Sdf.ValueTypeNames.Double).Set(7)
-    model.CreateAttribute("l_i", Sdf.ValueTypeNames.Double).Set(9)
-    visual = stage.DefinePrim("/Robot/Visual", "Xform")
-    lod = visual.GetVariantSets().AddVariantSet("lod")
-    for name in ("low", "high"):
-        lod.AddVariant(name)
-        lod.SetVariantSelection(name)
-        with lod.GetVariantEditContext():
-            visual.GetPayloads().AddPayload(name + ".usdc", "/Asset")
-    lod.SetVariantSelection("low")
-    stage.SetDefaultPrim(stage.GetPrimAtPath("/Robot"))
-    UsdGeom.SetStageMetersPerUnit(stage, 1)
-    UsdGeom.SetStageUpAxis(stage, "Z")
-    stage.GetRootLayer().Save()
-    bad = Usd.Stage.CreateNew(str(work / "invalid.usda"))
-    mesh = UsdGeom.Mesh.Define(bad, "/Broken")
-    mesh.CreatePointsAttr([(0, 0, 0), (1, 0, 0), (0, 1, 0)])
-    mesh.CreateFaceVertexCountsAttr([3])
-    mesh.CreateFaceVertexIndicesAttr([0, 1, 2])
-    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 2], 0)
-    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 99], 1)
-    bad.GetRootLayer().Save()
-    mass_stage = Usd.Stage.CreateNew(str(work / "mass.usda"))
-    body = UsdGeom.Cube.Define(mass_stage, "/Body").GetPrim()
-    UsdPhysics.MassAPI.Apply(body).CreateMassAttr(float("nan"))
-    mass_stage.GetRootLayer().Save()
 
 
 def check(directory, compile_consumer, root, imports, library):
@@ -127,10 +50,10 @@ def check(directory, compile_consumer, root, imports, library):
     assert gains == [9, 8, 7, 6, 5]
     del expected
     binary = work / "maturity"
-    compile_consumer(root / "tests/maturity.mojo", binary, imports)
+    compile_consumer(root / "tests/integration/maturity.mojo", binary, imports)
     output = subprocess.check_output([str(binary), str(work)], text=True)
     arrays = work / "arrays"
-    compile_consumer(root / "tests/arrays.mojo", arrays, imports)
+    compile_consumer(root / "tests/integration/arrays.mojo", arrays, imports)
     subprocess.run([str(arrays), str(work)], check=True)
     original = Usd.Stage.Open(str(work / "unregistered.usda"))
     preserved = Usd.Stage.Open(str(work / "unregistered.usdc"))

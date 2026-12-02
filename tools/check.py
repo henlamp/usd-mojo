@@ -19,6 +19,7 @@ from expansion_checks import check as check_expansion
 from information_checks import check_information
 from maturity_checks import check as check_maturity
 from physics_snapshot_check import check as check_physics_snapshot
+from scene_batch_corpus_check import compare_mesh
 from pxr import Usd, UsdGeom
 from spline_check import check as check_splines
 from value_checks import check_graphics, check_values
@@ -137,11 +138,11 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
         batch = lib.usdm_mesh_batch_open(stage, b"/", 0, 1, 1, 1, 0)
         assert batch
         try:
-            metadata = (handle * 24)(*([123] * 24))
-            assert lib.usdm_mesh_batch_info(batch, metadata, 23) == -1
-            assert list(metadata) == [123] * 24
-            assert lib.usdm_mesh_batch_info(batch, None, 24) == -1
-            assert lib.usdm_mesh_batch_info(batch, metadata, 24) == 0
+            metadata = (handle * 26)(*([123] * 26))
+            assert lib.usdm_mesh_batch_info(batch, metadata, 25) == -1
+            assert list(metadata) == [123] * 26
+            assert lib.usdm_mesh_batch_info(batch, None, 26) == -1
+            assert lib.usdm_mesh_batch_info(batch, metadata, 26) == 0
             assert metadata[1] == 9 and metadata[3] == 1 and metadata[5] == 3
         finally:
             lib.usdm_mesh_batch_close(batch)
@@ -165,24 +166,7 @@ def Mesh "Bad" {
 
 def main() -> None:
     api_report = check_api()
-    subprocess.run([sys.executable, str(ROOT / "tests/rendering.py")], check=True)
-    library = build()
-    subprocess.run(
-        [
-            "cmake",
-            "-S",
-            str(ROOT / "native"),
-            "-B",
-            str(BUILD / "native"),
-            "-DUSD_MOJO_TESTS=ON",
-            f"-DCMAKE_PREFIX_PATH={sys.prefix}",
-        ],
-        check=True,
-    )
-    subprocess.run(
-        ["cmake", "--build", str(BUILD / "native"), "--target", "diagnostic_ownership"],
-        check=True,
-    )
+    library = build(native_tests=True)
     subprocess.run([str(BUILD / "native" / "diagnostic_ownership")], check=True)
     with tempfile.TemporaryDirectory(prefix="acceptance-", dir=BUILD) as temp:
         directory = Path(temp)
@@ -191,7 +175,7 @@ def main() -> None:
             shutil.copy2(item, directory / item.name)
         fixture = directory / "composed.usda"
         contracts = directory / "contracts"
-        require_compile(ROOT / "tests" / "contracts.mojo", contracts, ROOT / "src")
+        require_compile(ROOT / "tests/integration/contracts.mojo", contracts, ROOT / "src")
         subprocess.run(
             [
                 str(contracts),
@@ -214,12 +198,12 @@ def main() -> None:
             .GetPrimAtPath("/World/Robot")
             .referenceList.prependedItems
         )
-        require_compile(ROOT / "tests/errors.mojo", directory / "errors", ROOT / "src")
+        require_compile(ROOT / "tests/unit/errors.mojo", directory / "errors", ROOT / "src")
         subprocess.run(
             [str(directory / "errors"), str(fixture), str(directory)], check=True
         )
         require_compile(
-            ROOT / "tests/mesh_snapshot.mojo", directory / "snapshot", ROOT / "src"
+            ROOT / "tests/integration/mesh_snapshot.mojo", directory / "snapshot", ROOT / "src"
         )
         subprocess.run(
             [str(directory / "snapshot"), str(fixture), str(directory / "empty.usda")],
@@ -227,7 +211,7 @@ def main() -> None:
         )
         for name in ("escape", "mutation", "move", "copy"):
             require_rejection(
-                ROOT / f"tests/reject_snapshot_{name}.mojo",
+                ROOT / f"tests/compile_fail/reject_snapshot_{name}.mojo",
                 directory / "rejected",
                 ROOT / "src",
                 diagnostics=(
@@ -253,17 +237,17 @@ def main() -> None:
             "asset_batch_escape",
         ):
             require_rejection(
-                ROOT / f"tests/reject_{name}.mojo",
+                ROOT / f"tests/compile_fail/reject_{name}.mojo",
                 directory / "rejected",
                 ROOT / "src",
                 diagnostics=("origin", "lifetime", "move", "uninitialized", "copy"),
             )
         probe = directory / "probe"
-        require_compile(ROOT / "tests" / "probe.mojo", probe, ROOT / "src")
+        require_compile(ROOT / "tests/reference/probe.mojo", probe, ROOT / "src")
         comparisons = sdk_comparison(probe, fixture)
         abi_boundaries(library, fixture, directory)
         require_rejection(
-            ROOT / "tests" / "reject_stage_copy.mojo",
+            ROOT / "tests/compile_fail/reject_stage_copy.mojo",
             directory / "invalid-copy",
             ROOT / "src",
             diagnostics=("copy",),
@@ -283,7 +267,7 @@ def main() -> None:
             check=True,
         )
         require_compile(
-            ROOT / "tests" / "contracts.mojo", directory / "packaged", packages
+            ROOT / "tests/integration/contracts.mojo", directory / "packaged", packages
         )
         subprocess.run(
             [
@@ -299,11 +283,11 @@ def main() -> None:
         )
         subprocess.run([str(directory / "inspect"), str(fixture)], check=True)
         require_compile(
-            ROOT / "tests" / "physics_contracts.mojo", directory / "physics", packages
+            ROOT / "tests/integration/physics_contracts.mojo", directory / "physics", packages
         )
         subprocess.run([str(directory / "physics"), str(directory)], check=True)
         require_compile(
-            ROOT / "tests" / "physics_inventory.mojo", directory / "inventory", packages
+            ROOT / "tests/reference/physics_inventory.mojo", directory / "inventory", packages
         )
         subprocess.run(
             [
@@ -314,13 +298,13 @@ def main() -> None:
             check=True,
         )
         require_compile(
-            ROOT / "tests/geometry_kernels.mojo",
+            ROOT / "tests/unit/geometry_kernels.mojo",
             directory / "geometry-kernels",
             packages,
         )
         subprocess.run([str(directory / "geometry-kernels"), str(fixture)], check=True)
         require_compile(
-            ROOT / "tests/scene_batches.mojo", directory / "scene-batches", packages
+            ROOT / "tests/integration/scene_batches.mojo", directory / "scene-batches", packages
         )
         subprocess.run(
             [
@@ -331,12 +315,14 @@ def main() -> None:
             ],
             check=True,
         )
+        require_compile(ROOT / "tests/reference/scene_batch_corpus.mojo", directory / "surface-reference", packages)
+        compare_mesh(directory / "surface-reference", ROOT / "tests/fixtures/surface_types.usda", "/Inherited")
         value_report = check_values(directory, require_compile, ROOT, packages, library)
         physics_snapshot_report = check_physics_snapshot(
             ROOT, directory, require_compile, packages
         )
         require_compile(
-            ROOT / "tests/runtime_cache.mojo", directory / "runtime-cache", packages
+            ROOT / "tests/integration/runtime_cache.mojo", directory / "runtime-cache", packages
         )
         subprocess.run(
             [

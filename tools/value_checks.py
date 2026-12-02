@@ -65,7 +65,7 @@ def check_values(
     b.DefinePrim("/Layer").CreateAttribute("number", Sdf.ValueTypeNames.Int64).Set(42)
     b.GetRootLayer().Save()
     binary = directory / "values"
-    compile_consumer(root / "tests/value_roundtrip.mojo", binary, imports)
+    compile_consumer(root / "tests/reference/value_roundtrip.mojo", binary, imports)
     out = directory / "authored.usda"
     flat = directory / "authored.usdc"
     output = subprocess.check_output(
@@ -152,5 +152,5 @@ def check_graphics(directory: Path, compile_consumer, root: Path, imports: Path)
     UsdGeom.Xformable(camera).AddTranslateOp().Set(Gf.Vec3d(0, 0, 5))
     stage.GetRootLayer().Save()
     binary = directory / "graphics"
-    compile_consumer(root / "tests/graphics.mojo", binary, imports)
+    compile_consumer(root / "tests/reference/graphics.mojo", binary, imports)
     return subprocess.check_output([str(binary), str(path)], text=True).strip()

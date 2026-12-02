@@ -1,5 +1,6 @@
 """Compare general information to independently authored official SDK scenes."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -7,76 +8,22 @@ from pxr import Sdf, Usd, UsdGeom
 
 
 def fixtures(directory: Path):
-    assets = directory / "assets"
-    assets.mkdir()
-    (assets / "texture.bin").write_bytes(b"asset-resolution-probe")
-    asset = assets / "model.usda"
-    s = Usd.Stage.CreateNew(str(asset))
-    s.DefinePrim("/Asset", "Xform")
-    s.SetDefaultPrim(s.GetPrimAtPath("/Asset"))
-    m = UsdGeom.Mesh.Define(s, "/Asset/Mesh")
-    m.CreatePointsAttr([(0, 0, 0), (1, 0, 0), (0, 1, 0)])
-    m.CreateFaceVertexCountsAttr([3])
-    m.CreateFaceVertexIndicesAttr([0, 1, 2])
-    m.CreateNormalsAttr([(0, 0, 1)] * 3)
-    p = m.GetPrim()
-    p.CreateAttribute("textures", Sdf.ValueTypeNames.AssetArray).Set(
-        [Sdf.AssetPath("texture.bin"), Sdf.AssetPath("absent.bin")]
-    )
-    a = p.CreateAttribute("texture", Sdf.ValueTypeNames.Asset)
-    a.Set(Sdf.AssetPath("texture.bin"), 0)
-    a.Set(Sdf.AssetPath("absent.bin"), 5)
-    a = p.CreateAttribute("gain", Sdf.ValueTypeNames.Double)
-    a.Set(2, 0)
-    a.Set(8, 5)
-    pv = UsdGeom.PrimvarsAPI(m).CreatePrimvar(
-        "st", Sdf.ValueTypeNames.TexCoord2fArray, "faceVarying", 2
-    )
-    pv.Set([(0, 0), (1, 0), (0, 1), (1, 1)])
-    pv.SetIndices([0, 1, 0])
-    pv.SetUnauthoredValuesIndex(1)
-    pv = UsdGeom.PrimvarsAPI(m).CreatePrimvar("fallback", Sdf.ValueTypeNames.FloatArray)
-    pv.Set([1, 2])
-    s.GetRootLayer().Save()
-    del s
+    source = Path(__file__).resolve().parents[1] / "tests/fixtures/information"
+    shutil.copytree(source, directory, dirs_exist_ok=True)
+    asset = directory / "assets/model.usda"
+    (asset.parent / "texture.bin").write_bytes(b"asset-resolution-probe")
     root = directory / "information.usda"
-    s = Usd.Stage.CreateNew(str(root))
-    w = s.DefinePrim("/World", "Xform")
-    s.SetStartTimeCode(0)
-    s.SetEndTimeCode(12)
-    s.SetTimeCodesPerSecond(24)
-    s.SetFramesPerSecond(30)
-    s.SetMetadata("customLayerData", {"revision": 7})
-    w.SetCustomData({"nested": {"label": "Gruesse"}, "weight": 3.5})
-    input = w.CreateAttribute("input", Sdf.ValueTypeNames.Float)
-    input.SetMetadata("documentation", "InputDoc")
-    input.AddConnection("/World.gain")
-    w.CreateAttribute("gain", Sdf.ValueTypeNames.Float).Set(1)
-    vs = w.GetVariantSet("mode")
-    for choice in ("a", "b"):
-        vs.AddVariant(choice)
-    vs.SetVariantSelection("b")
-    p = s.DefinePrim("/World/Instance", "Xform")
-    p.GetReferences().AddReference(str(asset), "/Asset")
-    p.SetInstanceable(True)
-    p = s.DefinePrim("/World/Payload", "Xform")
-    p.GetPayloads().AddPayload(str(asset), "/Asset")
-    s.DefinePrim("/World/Inactive", "Xform").SetActive(False)
-    s.CreateClassPrim("/Class")
-    s.GetRootLayer().Save()
-    del s
-    broken = directory / "broken-reference.usda"
-    s = Usd.Stage.CreateNew(str(broken))
-    s.DefinePrim("/Bad").GetReferences().AddReference("missing.usda")
-    s.GetRootLayer().Save()
-    del s
-    return root, asset, broken
+    # Preserve the absolute authored reference/payload used by the SDK oracle.
+    layer = Sdf.Layer.FindOrOpen(str(root))
+    assert layer.UpdateCompositionAssetDependency("assets/model.usda", str(asset.resolve()))
+    layer.Save()
+    return root, asset, directory / "broken-reference.usda"
 
 
 def check_information(directory, compile_consumer, root, imports):
     fixture, asset, broken = fixtures(directory)
     binary = directory / "information"
-    compile_consumer(root / "tests/information.mojo", binary, imports)
+    compile_consumer(root / "tests/reference/information.mojo", binary, imports)
     output = subprocess.check_output(
         [
             str(binary),

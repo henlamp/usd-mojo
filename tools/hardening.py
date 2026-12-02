@@ -48,7 +48,7 @@ def main():
     s.GetRootLayer().Save()
     del s
     binary = directory / "stress"
-    require_compile(ROOT / "tests/stress.mojo", binary, ROOT / "src")
+    require_compile(ROOT / "tests/integration/stress.mojo", binary, ROOT / "src")
     subprocess.run([str(binary), str(large), str(nul)], check=True, timeout=180)
     metrics = lifetime_metrics(directory)
     for name, filename in (
@@ -56,7 +56,7 @@ def main():
         ("lifetime", "lifetime.mojo"),
     ):
         require_compile(
-            ROOT / "tests" / filename, directory / name, ROOT / "src",
+            ROOT / "tests/integration" / filename, directory / name, ROOT / "src",
             extra_flags=("-Xlinker", str(metrics)),
         )
     subprocess.run(

@@ -16,14 +16,15 @@ from ._bridge import (
 struct MeshBatch(Movable):
     """Flatten composed mesh topology once; instance proxies share geometry.
 
-    Matrices and source indices follow paths(); offsets delimit unique sources.
+    Matrices and source indices follow paths(); separate surface indices retain
+    instance-specific inherited primvars without duplicating topology.
     Face indices are local to each geometry. Parallel extraction is opt-in and
     uses the SDK's read-only work scheduler; callers must not mutate the stage
     or its shared layers during capture.
     """
 
     var _handle: UInt64
-    var _info: Array[UInt64, 24]
+    var _info: Array[UInt64, 26]
 
     def __init__(
         out self,
@@ -48,7 +49,7 @@ struct MeshBatch(Movable):
             c_int(include_surface_data),
         )
         self._info = _packed_metadata[
-            24, "usdm_mesh_batch_info", "usdm_mesh_batch_close"
+            26, "usdm_mesh_batch_info", "usdm_mesh_batch_close"
         ](handle)
         self._handle = handle
 
@@ -78,7 +79,7 @@ struct MeshBatch(Movable):
     def _view[
         dtype: DType
     ](self, index: Int) -> ImmSpan[Scalar[dtype], origin_of(self)]:
-        return _unsafe_packed_view[dtype, 24, origin_of(self)](
+        return _unsafe_packed_view[dtype, 26, origin_of(self)](
             self._info, index
         )
 
@@ -107,28 +108,34 @@ struct MeshBatch(Movable):
         """Map each instance path to one unique source index."""
         return self._view[.int32](6)
 
+    def surface_indices(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Map each instance to its resolved normals/UV record, independently of topology."""
+        return self._view[.int32](12)
+
     def transforms(self) -> ImmSpan[Float64, origin_of(self)]:
         """Packed USD row-vector world transforms, one per instance."""
         return self._view[.float64](7)
 
     def normals(self) -> ImmSpan[Float32, origin_of(self)]:
-        """Flattened authored XYZ normals when surface capture was requested."""
+        """Flattened resolved XYZ normals when surface capture was requested."""
         return self._view[.float32](8)
 
     def uvs(self) -> ImmSpan[Float32, origin_of(self)]:
-        """Flattened authored UV pairs from the st primvar."""
+        """Flattened resolved UV pairs from the st primvar."""
         return self._view[.float32](9)
 
     def normal_offsets(self) -> ImmSpan[Int64, origin_of(self)]:
+        """Surface record boundaries in normals, not scalar components."""
         return self._view[.int64](10)
 
     def uv_offsets(self) -> ImmSpan[Int64, origin_of(self)]:
+        """Surface record boundaries in UV pairs, not scalar components."""
         return self._view[.int64](11)
 
     def normal_interpolations(self) raises UsdError -> List[String]:
-        """One interpolation per source; empty when absent."""
+        """One interpolation per surface record; empty when absent."""
         return self._names(2)
 
     def uv_interpolations(self) raises UsdError -> List[String]:
-        """One interpolation per source; empty when absent."""
+        """One interpolation per surface record; empty when absent."""
         return self._names(3)

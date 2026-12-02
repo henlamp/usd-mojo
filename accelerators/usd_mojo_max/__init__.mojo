@@ -142,6 +142,7 @@ struct DeviceSceneBuffers(Movable):
     var face_offsets: DeviceBuffer[.int64]
     var index_offsets: DeviceBuffer[.int64]
     var geometry_indices: DeviceBuffer[.int32]
+    var surface_indices: DeviceBuffer[.int32]
     var normals: DeviceBuffer[.float32]
     var uvs: DeviceBuffer[.float32]
     var normal_offsets: DeviceBuffer[.int64]
@@ -158,6 +159,7 @@ struct DeviceSceneBuffers(Movable):
         self.face_offsets = _upload[.int64](ctx, batch.face_offsets())
         self.index_offsets = _upload[.int64](ctx, batch.index_offsets())
         self.geometry_indices = _upload[.int32](ctx, batch.geometry_indices())
+        self.surface_indices = _upload[.int32](ctx, batch.surface_indices())
         self.normals = _upload[.float32](ctx, batch.normals())
         self.uvs = _upload[.float32](ctx, batch.uvs())
         self.normal_offsets = _upload[.int64](ctx, batch.normal_offsets())

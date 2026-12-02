@@ -1183,6 +1183,9 @@
     "mesh_batch.MeshBatch.sources": [
       "def sources(self) raises UsdError -> List[String]"
     ],
+    "mesh_batch.MeshBatch.surface_indices": [
+      "def surface_indices(self) -> ImmSpan[Int32, origin_of(self)]"
+    ],
     "mesh_batch.MeshBatch.transforms": [
       "def transforms(self) -> ImmSpan[Float64, origin_of(self)]"
     ],

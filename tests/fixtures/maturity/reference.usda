@@ -1,0 +1,10 @@
+#usda 1.0
+
+def Xform "Source"
+{
+    custom rel batch:conflict = </Source>
+    custom rel batch:hidden = </Source>
+    custom double r_p = 6
+    custom double v_r = 6
+}
+

@@ -9,7 +9,7 @@ from pxr import Sdf, Usd, UsdPhysics
 
 def check(root: Path, directory: Path, compile_consumer, imports: Path):
     executable = directory / "physics-snapshot"
-    compile_consumer(root / "tests/physics_snapshot.mojo", executable, imports)
+    compile_consumer(root / "tests/reference/physics_snapshot.mojo", executable, imports)
     compared = 0
     numeric = 0
 

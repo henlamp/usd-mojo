@@ -3,6 +3,7 @@
 import json
 import math
 import platform
+import shutil
 import statistics
 import subprocess
 import sys
@@ -17,7 +18,6 @@ from build import (
 )
 from evidence import source_hash
 from package import package
-from pxr import Gf, Usd, UsdGeom
 from render_support import (
     named_pixels,
     render_metadata,
@@ -33,34 +33,7 @@ NAMES = ('base', 'animated', 'color', 'camera', 'removed', 'restored',
 
 
 def fixture(filename):
-    stage = Usd.Stage.CreateNew(str(filename))
-    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
-    UsdGeom.SetStageMetersPerUnit(stage, 1)
-    cube = UsdGeom.Cube.Define(stage, '/Cube')
-    cube.CreateSizeAttr(1)
-    cube.CreateDisplayColorAttr([(0.8, 0.2, 0.1)])
-    translation = cube.AddTranslateOp()
-    translation.Set(Gf.Vec3d(-0.55, 0, 0), 0)
-    translation.Set(Gf.Vec3d(0.55, 0, 0), 1)
-    mesh = UsdGeom.Mesh.Define(stage, '/Mesh')
-    mesh.CreatePointsAttr([(-1.05,-0.5,0),(-0.05,-0.5,0),(-0.05,0.5,0),(-1.05,0.5,0)])
-    mesh.CreateFaceVertexCountsAttr([4])
-    mesh.CreateFaceVertexIndicesAttr([0,1,2,3])
-    mesh.CreateSubdivisionSchemeAttr('none')
-    mesh.CreateDisplayColorAttr([(0.9,0.8,0.1)])
-    mesh.CreateVisibilityAttr('invisible')
-    for name, offset in [('Camera', 0), ('Camera2', 0.45)]:
-        camera = UsdGeom.Camera.Define(stage, '/'+name)
-        camera.AddTranslateOp().Set(Gf.Vec3d(offset, 0, 5))
-        camera.CreateVerticalApertureAttr(20)
-        camera.CreateFocalLengthAttr(50)
-    camera = UsdGeom.Camera.Define(stage, '/ClipCamera')
-    camera.AddTranslateOp().Set(Gf.Vec3d(0, 0, 5))
-    camera.AddRotateZOp().Set(90)
-    camera.CreateVerticalApertureAttr(20)
-    camera.CreateFocalLengthAttr(50)
-    camera.CreateClippingPlanesAttr([(1, 0, 0, 0)])
-    stage.GetRootLayer().Save()
+    shutil.copy2(ROOT / "tests/fixtures/render-session.usda", filename)
 
 
 def inspect_frames(output):
@@ -146,19 +119,19 @@ def main():
     original = filename.read_bytes()
     metrics = lifetime_metrics(work)
     binary = work / 'sequence'
-    require_compile(ROOT/'tests/render_session.mojo', binary, ROOT/'src',
+    require_compile(ROOT/'tests/integration/render_session.mojo', binary, ROOT/'src',
                     extra_flags=('-Xlinker', '-lusd_mojo_imaging', '-Xlinker', str(metrics)))
 
     output = run_renderer(binary, filename, work / 'source.log')
     aov_binary = work / 'aov'
-    require_compile(ROOT/'tests/aov_render.mojo', aov_binary, ROOT/'src',
+    require_compile(ROOT/'tests/integration/aov_render.mojo', aov_binary, ROOT/'src',
                     extra_flags=('-Xlinker', '-lusd_mojo_imaging'))
     aov_env = {'HDX_MSAA_SAMPLE_COUNT': '1'}
     aovs = run_renderer(aov_binary, filename, work/'aov-source.log', env=aov_env)
     assert 'PASS typed depth/primID AOVs' in aovs
     instance_binary=work/'instances'
     instance_scene=ROOT/'tests/fixtures/instance_render.usda'
-    require_compile(ROOT/'tests/instance_render.mojo',instance_binary,ROOT/'src',extra_flags=('-Xlinker','-lusd_mojo_imaging'))
+    require_compile(ROOT/'tests/integration/instance_render.mojo',instance_binary,ROOT/'src',extra_flags=('-Xlinker','-lusd_mojo_imaging'))
     assert 'PASS instance segmentation' in run_renderer(instance_binary,instance_scene,work/'instances-source.log',env=aov_env)
     if 'RENDER_BACKEND Metal' in aovs:
         rejected = run_renderer(aov_binary, filename, work/'aov-msaa-rejected.log',
@@ -179,28 +152,28 @@ def main():
     report['native_boundaries'] = json.loads(native)
     for name in ('copy', 'move'):
         require_rejection(
-            ROOT/f'tests/reject_render_session_{name}.mojo', work/'rejected', ROOT/'src',
+            ROOT/f'tests/compile_fail/reject_render_session_{name}.mojo', work/'rejected', ROOT/'src',
             diagnostics=('copy', 'uninitialized', 'move'),
             extra_flags=('-Xlinker', '-lusd_mojo_imaging'),
         )
-    require_rejection(ROOT/'tests/reject_texture_lifetime.mojo',work/'rejected-texture',ROOT/'src',diagnostics=('borrow','origin','alias','destroy'),extra_flags=('-Xlinker','-lusd_mojo_imaging'))
+    require_rejection(ROOT/'tests/compile_fail/reject_texture_lifetime.mojo',work/'rejected-texture',ROOT/'src',diagnostics=('borrow','origin','alias','destroy'),extra_flags=('-Xlinker','-lusd_mojo_imaging'))
     installed = package(imaging=True)
     manifest = json.loads((installed/'manifest.json').read_text())
     assert manifest['source_sha256'] == report['source_sha256']
     packaged_binary = work/'packaged-sequence'
     require_compile(
-        ROOT/'tests/render_session.mojo', packaged_binary, installed/'include',
+        ROOT/'tests/integration/render_session.mojo', packaged_binary, installed/'include',
         bridge=installed/'lib',
         extra_flags=('-Xlinker', '-lusd_mojo_imaging', '-Xlinker', str(metrics)),
     )
     installed_raw = run_renderer(packaged_binary, filename, work / 'installed.log')
     packaged_aov = work/'packaged-aov'
-    require_compile(ROOT/'tests/aov_render.mojo', packaged_aov, installed/'include',
+    require_compile(ROOT/'tests/integration/aov_render.mojo', packaged_aov, installed/'include',
                     bridge=installed/'lib', extra_flags=('-Xlinker', '-lusd_mojo_imaging'))
     installed_aovs = run_renderer(packaged_aov, filename, work/'aov-installed.log', env=aov_env)
     assert 'PASS typed depth/primID AOVs' in installed_aovs
     assert render_metadata(aovs) == render_metadata(installed_aovs)
-    require_compile(ROOT/'tests/instance_render.mojo',instance_binary,installed/'include',bridge=installed/'lib',extra_flags=('-Xlinker','-lusd_mojo_imaging'))
+    require_compile(ROOT/'tests/integration/instance_render.mojo',instance_binary,installed/'include',bridge=installed/'lib',extra_flags=('-Xlinker','-lusd_mojo_imaging'))
     assert 'PASS instance segmentation' in run_renderer(instance_binary,instance_scene,work/'instances-installed.log',env=aov_env)
     report['aovs'] = 'source and installed typed depth, primID and advertised normal output'
     assert render_metadata(installed_raw) == report['rendering']

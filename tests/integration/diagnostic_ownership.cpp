@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 henlamp
 // SPDX-License-Identifier: MIT
 // Exercise the real SDK diagnostic boundary with a deterministic failing call.
-#include "../native/bridge.cpp"
+#include "../../native/bridge.cpp"
 #include <cassert>
 namespace {
 int destroyed = 0;

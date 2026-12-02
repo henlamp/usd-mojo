@@ -1,0 +1,11 @@
+#usda 1.0
+
+def Xform "Animated"
+{
+    custom double gain
+    double gain.timeSamples = {
+        0: 2,
+        1: 6,
+    }
+}
+

@@ -1,6 +1,7 @@
 """Compare packed geometry and a fixed-base articulation on pinned external assets."""
 
 import argparse
+import struct
 import subprocess
 import tempfile
 from collections import deque
@@ -11,41 +12,83 @@ from corpus import verify
 from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 
 
+def surface_reference(prim):
+    api = UsdGeom.PrimvarsAPI(prim)
+    mesh = UsdGeom.Mesh(prim)
+
+    def read(name):
+        var = api.FindPrimvarWithInheritance(name)
+        if var and var.GetAttr().HasAuthoredValueOpinion():
+            value = var.ComputeFlattened() if var.GetAttr().Get() is not None else None
+            return (str(var.GetInterpolation()), value) if value is not None else ("", ())
+        if name == "normals" and mesh.GetNormalsAttr().HasAuthoredValueOpinion():
+            value = mesh.GetNormalsAttr().Get()
+            if value is not None:
+                return str(mesh.GetNormalsInterpolation()), value
+        return "", ()
+
+    def digest(values):
+        result = 14695981039346656037
+        for vector in values:
+            for component in vector:
+                word = struct.unpack("<I", struct.pack("<f", component))[0]
+                result = ((result ^ word) * 1099511628211) & ((1 << 64) - 1)
+        return result
+
+    n_mode, normals = read("normals")
+    u_mode, uvs = read("st")
+    return (n_mode, len(normals), digest(normals), u_mode, len(uvs), digest(uvs))
+
+
 def mesh_reference(stage, root):
     sources = {}
-    instances = 0
+    instances = {}
     for prim in Usd.PrimRange(stage.GetPrimAtPath(root), Usd.TraverseInstanceProxies()):
         if not UsdGeom.Mesh(prim):
             continue
-        instances += 1
+        instances[str(prim.GetPath())] = surface_reference(prim)
         source = prim.GetPrimInPrototype() if prim.IsInstanceProxy() else prim
         if source.GetPath() in sources:
             continue
         mesh = UsdGeom.Mesh(source)
-        api = UsdGeom.PrimvarsAPI(source)
-        normals = api.GetPrimvar("normals")
-        uv = api.GetPrimvar("st")
-        n = (
-            normals.ComputeFlattened()
-            if normals and normals.GetAttr().HasAuthoredValueOpinion()
-            else mesh.GetNormalsAttr().Get()
-        )
-        st = (
-            uv.ComputeFlattened()
-            if uv and uv.GetAttr().HasAuthoredValueOpinion()
-            else None
-        )
         sources[source.GetPath()] = (
             len(mesh.GetPointsAttr().Get()),
             len(mesh.GetFaceVertexCountsAttr().Get()),
-            len(n or []),
-            len(st or []),
         )
     return [
-        instances,
+        len(instances),
         len(sources),
-        *(sum(row[i] for row in sources.values()) for i in range(4)),
-    ]
+        *(sum(row[i] for row in sources.values()) for i in range(2)),
+    ], instances
+
+
+def compare_mesh_rows(stage, root, rows):
+    mesh = [row for row in rows if row[0] == "MESH"]
+    assert len(mesh) == 1
+    counts = list(map(int, mesh[0][1:]))
+    geometry, expected = mesh_reference(stage, root)
+    assert counts[:4] == geometry
+    observed, surfaces = {}, {}
+    for row in rows:
+        if row[0] != "SURFACE":
+            continue
+        _, path, index, nm, nn, nh, um, un, uh = row
+        value = (nm, int(nn), int(nh), um, int(un), int(uh))
+        assert path not in observed
+        observed[path] = value
+        assert surfaces.setdefault(int(index), value) == value
+    assert observed == expected, (observed.keys() ^ expected.keys(),
+                                  [p for p in observed.keys() & expected.keys() if observed[p] != expected[p]])
+    assert set(surfaces) == set(range(len(surfaces)))
+    assert counts[4:] == [sum(row[i] for row in surfaces.values()) for i in (1, 4)]
+    return counts
+
+
+def compare_mesh(executable, path, root):
+    stage = Usd.Stage.Open(str(path))
+    assert stage and not stage.GetCompositionErrors()
+    output = subprocess.check_output([str(executable), str(path), root], text=True, timeout=300)
+    return compare_mesh_rows(stage, root, [line.split("\t") for line in output.splitlines()])
 
 
 def articulation_reference(stage, root):
@@ -107,10 +150,7 @@ def compare_corpus(corpus, executable):
             timeout=300,
         )
         rows = [line.split("\t") for line in result.splitlines()]
-        mesh = [row for row in rows if row[0] == "MESH"]
-        assert len(mesh) == 1
-        counts = list(map(int, mesh[0][1:]))
-        assert counts == mesh_reference(stage, root)
+        counts = compare_mesh_rows(stage, root, rows)
         entry = dict(
             zip(
                 ("instances", "sources", "points", "faces", "normals", "uvs"),
@@ -141,7 +181,7 @@ def main():
     ) as directory:
         executable = Path(directory) / "probe"
         require_compile(
-            ROOT / "tests/scene_batch_corpus.mojo", executable, ROOT / "src"
+            ROOT / "tests/reference/scene_batch_corpus.mojo", executable, ROOT / "src"
         )
         compare_corpus(corpus, executable)
     assert verify(corpus) == receipt

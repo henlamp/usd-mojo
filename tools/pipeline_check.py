@@ -74,7 +74,7 @@ def check(directory, compiler, root, imports):
         if p.name != "root.usda"
     }
     binary = work / "pipeline"
-    compiler(root / "tests/pipeline.mojo", binary, imports)
+    compiler(root / "tests/integration/pipeline.mojo", binary, imports)
     raw = subprocess.check_output(
         [
             str(binary),

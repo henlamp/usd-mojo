@@ -17,7 +17,7 @@ from corpus import SOURCES, verify
 from evidence import source_hash
 from maturity_checks import fixture
 from package import package
-from package_compile import validate
+from package_validation import validate
 from scene_batch_corpus_check import compare_corpus
 
 
@@ -312,7 +312,7 @@ def main():
         metrics = lifetime_metrics(work)
         binary = work / "workloads"
         require_compile(
-            ROOT / "tests/workloads.mojo", binary, installed / "include",
+            ROOT / "tests/integration/workloads.mojo", binary, installed / "include",
             bridge=installed / "lib",
             extra_flags=("-O3", "-Xlinker", str(metrics)),
         )
@@ -327,7 +327,7 @@ def main():
             receipt = verify(corpus)
             probe = work / "scene-batch-corpus"
             require_compile(
-                ROOT / "tests/scene_batch_corpus.mojo", probe,
+                ROOT / "tests/reference/scene_batch_corpus.mojo", probe,
                 installed / "include", bridge=installed / "lib",
             )
             report["scene_batches"] = compare_corpus(corpus, probe)
