@@ -45,7 +45,8 @@ def public_functions(root=ROOT):
 
 def reached(binary):
     """Map names such as usd_mojo::layers::Layer::save(...) to API names."""
-    found = re.findall(rb"\busd_mojo::(\w+)::(\w+)(?:::(\w+))?[\[(]", binary)
+    # Mach-O puts an underscore before each symbol, so there is no word boundary.
+    found = re.findall(rb"usd_mojo::(\w+)::(\w+)(?:::(\w+))?[\[(]", binary)
     return {".".join(part.decode() for part in item if part) for item in found}
 
 
