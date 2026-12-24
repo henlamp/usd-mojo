@@ -1,0 +1,68 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+)
+
+def Xform "World"
+{
+    def PhysicsScene "Scene" {}
+
+    def PhysicsCollisionGroup "PlainGroup" {}
+
+    def PhysicsCollisionGroup "InvertedGroup"
+    {
+        bool physics:invertFilteredGroups = 1
+    }
+
+    def Cube "Box" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysxRigidBodyAPI", "PhysicsCollisionAPI", "NewtonThingAPI:left"]
+    ) {}
+
+    def Xform "Turned" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+        quatf xformOp:orient = (0, 0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:orient"]
+
+        def Capsule "BadAxis" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            uniform token axis = "W"
+        }
+
+        def Capsule "GoodAxis" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            uniform token axis = "Y"
+        }
+    }
+
+    def PhysicsRevoluteJoint "Good"
+    {
+        rel physics:body0 = </World/Box>
+        rel physics:body1 = </World/Turned>
+        uniform token physics:axis = "Z"
+    }
+
+    def PhysicsFixedJoint "ToWorld"
+    {
+        rel physics:body1 = </World/Box>
+    }
+
+    def PhysicsRevoluteJoint "Bad" (
+        prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+    )
+    {
+        rel physics:body0 = </World/Missing>
+        rel physics:body1 = </World/Box>
+        uniform token physics:axis = "x"
+        quatf physics:localRot1 = (0, 0, 0, 0)
+    }
+
+    def "Referenced" (
+        prepend references = @./physics_issues_asset.usda@
+    ) {}
+}

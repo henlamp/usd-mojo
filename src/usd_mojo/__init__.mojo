@@ -7,7 +7,7 @@ from .values import Vector3, Quaternion, TransformData
 from .geometry import transform_points_into
 from .mesh_batch import MeshBatch
 from .articulation import ArticulationSnapshot
-from .physics_snapshot import PhysicsSnapshot, PhysicsDescriptor
+from .physics_snapshot import PhysicsSnapshot, PhysicsDescriptor, PhysicsIssue
 from .physics import (
     BodyData,
     MassData,
@@ -91,7 +91,14 @@ from .scene import (
     skinning_transforms,
     skinned_points,
 )
-from .assets import AssetBatch, AssetDependency, dependencies, export_usdz
+from .assets import (
+    AssetBatch,
+    AssetDependency,
+    LayerDependency,
+    dependencies,
+    export_usdz,
+    layer_dependencies,
+)
 
 from .snapshots import (
     ChangeSet,

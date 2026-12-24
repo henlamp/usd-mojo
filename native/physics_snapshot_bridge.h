@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: MIT
 #include <pxr/usd/usdPhysics/parseUtils.h>
 #include <pxr/usd/usdPhysics/massAPI.h>
+#include <pxr/usd/usdPhysics/collisionGroup.h>
+#include <pxr/usd/usdGeom/xformable.h>
+#include <pxr/base/gf/limits.h>
+#include <tuple>
 
 namespace {
 struct ParsedPhysicsRecord {
@@ -16,8 +20,13 @@ struct ParsedPhysicsRecord {
         links[name] = path.IsEmpty() ? SdfPathVector{} : SdfPathVector{path};
     }
 };
+struct PhysicsIssueRecord {
+    std::string path, property, severity, code, message;
+    auto key() const { return std::tie(path, property, code, message); }
+};
 struct ParsedPhysicsOwner {
     std::vector<ParsedPhysicsRecord> records;
+    std::vector<PhysicsIssueRecord> issues;
 };
 ParsedPhysicsOwner &parsed_physics(uint64_t h) {
     require(h, "Physics snapshot is closed");
@@ -116,8 +125,15 @@ void fields(ParsedPhysicsRecord &r, const UsdPhysicsArticulationDesc &d, const U
     r.links["joints"] = d.articulatedJoints;
     r.links["filteredCollisions"] = d.filteredCollisions;
 }
-void fields(ParsedPhysicsRecord &r, const UsdPhysicsCollisionGroupDesc &d, const UsdStageRefPtr &) {
-    r.field("invertFilteredGroups", d.invertFilteredGroups);
+void fields(ParsedPhysicsRecord &r, const UsdPhysicsCollisionGroupDesc &d,
+            const UsdStageRefPtr &stage) {
+    // The SDK descriptor leaves its member uninitialized when the attribute has
+    // no value, so it must not be read; the schema has no fallback either.
+    bool invert = false;
+    UsdPhysicsCollisionGroup(stage->GetPrimAtPath(d.primPath))
+        .GetInvertFilteredGroupsAttr()
+        .Get(&invert);
+    r.field("invertFilteredGroups", invert);
     r.field("mergeGroupName", d.mergeGroupName);
     r.links["filteredGroups"] = d.filteredGroups;
     r.links["mergedGroups"] = d.mergedGroups;
@@ -220,6 +236,112 @@ void append_records(ParsedPhysicsOwner &o, const char *kind, TfSpan<const SdfPat
         o.records.push_back(std::move(r));
     }
 }
+// The SDK parser replaces some invalid input without a diagnostic. Compare the
+// composed opinions it read at default time with what it accepts.
+class PhysicsIssueScan {
+  public:
+    PhysicsIssueScan(ParsedPhysicsOwner &result, const UsdStageRefPtr &stage)
+        : result(result), stage(stage) {}
+    void run() {
+        for (const auto &r : result.records) {
+            auto prim = stage->GetPrimAtPath(SdfPath(r.path));
+            if (!prim)
+                continue;
+            if (auto joint = UsdPhysicsJoint(prim))
+                check_joint(joint);
+            else if (r.kind == "RigidBody" || is_shape(r.kind))
+                check_orientation(prim);
+            check_axis(prim, r.kind);
+        }
+        auto less = [](const auto &a, const auto &b) { return a.key() < b.key(); };
+        std::sort(result.issues.begin(), result.issues.end(), less);
+        // Overlapping roots and prims with several roles are visited repeatedly.
+        auto same = [](const auto &a, const auto &b) { return a.key() == b.key(); };
+        result.issues.erase(std::unique(result.issues.begin(), result.issues.end(), same),
+                            result.issues.end());
+    }
+
+  private:
+    static bool is_shape(const std::string &kind) {
+        return kind.size() > 5 && kind.compare(kind.size() - 5, 5, "Shape") == 0;
+    }
+    void add(const UsdPrim &prim, const TfToken &property, const char *severity, const char *code,
+             std::string message) {
+        result.issues.push_back({prim.GetPath().GetString(), property.GetString(), severity, code,
+                                 std::move(message)});
+    }
+    void check_axis(const UsdPrim &prim, const std::string &kind) {
+        static const std::set<std::string> shapes{"CapsuleShape",   "Capsule1Shape", "CylinderShape",
+                                                  "Cylinder1Shape", "ConeShape",     "PlaneShape"};
+        static const std::set<std::string> joints{"RevoluteJoint", "PrismaticJoint",
+                                                  "SphericalJoint"};
+        const bool shape = shapes.count(kind) != 0;
+        if (!shape && !joints.count(kind))
+            return;
+        auto attr = prim.GetAttribute(shape ? UsdGeomTokens->axis : UsdPhysicsTokens->physicsAxis);
+        TfToken axis;
+        attr.Get(&axis);
+        if (axis != UsdPhysicsTokens->x && axis != UsdPhysicsTokens->y &&
+            axis != UsdPhysicsTokens->z)
+            add(prim, attr.GetName(), "error", "unknown_axis",
+                "Unknown axis '" + axis.GetString() + "' was parsed as X");
+    }
+    void zero_rotation(const UsdPrim &prim, const TfToken &property) {
+        add(prim, property, "warning", "zero_quaternion",
+            "Zero quaternion was parsed as no rotation");
+    }
+    template <class Q> static bool is_zero(const Q &q) {
+        return q.GetLength() < GF_MIN_VECTOR_LENGTH;
+    }
+    // World poses depend on every ancestor up to a reset of the transform stack.
+    void check_orientation(UsdPrim prim) {
+        for (; prim && !prim.IsPseudoRoot() && visited.insert(prim.GetPath()).second;
+             prim = prim.GetParent()) {
+            auto xform = UsdGeomXformable(prim);
+            if (!xform)
+                continue;
+            bool reset = false;
+            for (const auto &op : xform.GetOrderedXformOps(&reset)) {
+                VtValue value;
+                if (op.GetOpType() != UsdGeomXformOp::TypeOrient ||
+                    !op.Get(&value, UsdTimeCode::Default()))
+                    continue;
+                if ((value.IsHolding<GfQuatd>() && is_zero(value.UncheckedGet<GfQuatd>())) ||
+                    (value.IsHolding<GfQuatf>() && is_zero(value.UncheckedGet<GfQuatf>())) ||
+                    (value.IsHolding<GfQuath>() && is_zero(value.UncheckedGet<GfQuath>())))
+                    zero_rotation(prim, op.GetName());
+            }
+            if (reset)
+                break;
+        }
+    }
+    void check_joint(const UsdPhysicsJoint &joint) {
+        for (const auto &attr : {joint.GetLocalRot0Attr(), joint.GetLocalRot1Attr()}) {
+            GfQuatf rotation;
+            if (attr.Get(&rotation) && is_zero(rotation))
+                zero_rotation(joint.GetPrim(), attr.GetName());
+        }
+        for (const auto &rel : {joint.GetBody0Rel(), joint.GetBody1Rel()}) {
+            SdfPathVector targets;
+            const bool composed = rel.GetTargets(&targets);
+            // Only the first target is parsed. An empty list means the world,
+            // unless an authored target failed to compose.
+            if (!targets.empty()) {
+                if (auto target = stage->GetPrimAtPath(targets.front()))
+                    check_orientation(target);
+                else
+                    add(joint.GetPrim(), rel.GetName(), "error", "missing_joint_target",
+                        "Joint target <" + targets.front().GetString() +
+                            "> does not exist and was parsed as the world");
+            } else if (!composed && rel.HasAuthoredTargets())
+                add(joint.GetPrim(), rel.GetName(), "error", "missing_joint_target",
+                    "Joint target cannot be composed and was parsed as the world");
+        }
+    }
+    ParsedPhysicsOwner &result;
+    const UsdStageRefPtr &stage;
+    std::set<SdfPath> visited;
+};
 SdfPathVector physics_paths(uint64_t h) {
     SdfPathVector result;
     for (const auto &name : strings_owner(h).values) {
@@ -269,6 +391,7 @@ USDM_API uint64_t usdm_parsed_physics_open(uint64_t h, uint64_t roots, uint64_t 
         std::sort(result->records.begin(), result->records.end(), [](const auto &a, const auto &b) {
             return std::tie(a.path, a.kind) < std::tie(b.path, b.kind);
         });
+        PhysicsIssueScan(*result, stage).run();
         return result;
     });
 }
@@ -280,6 +403,15 @@ USDM_API uint64_t usdm_parsed_physics_descriptors(uint64_t h) noexcept {
         auto result = std::make_unique<StringsOwner>();
         for (const auto &r : parsed_physics(h).records)
             result->values.insert(result->values.end(), {r.path, r.kind, r.valid ? "1" : "0"});
+        return result;
+    });
+}
+USDM_API uint64_t usdm_parsed_physics_issues(uint64_t h) noexcept {
+    return protect_owned([&] {
+        auto result = std::make_unique<StringsOwner>();
+        for (const auto &i : parsed_physics(h).issues)
+            result->values.insert(result->values.end(),
+                                  {i.path, i.property, i.severity, i.code, i.message});
         return result;
     });
 }

@@ -286,6 +286,15 @@ def main() -> None:
             ROOT / "tests/integration/physics_contracts.mojo", directory / "physics", packages
         )
         subprocess.run([str(directory / "physics"), str(directory)], check=True)
+        search = directory / "import-search"
+        search.mkdir()
+        (search / "searched.usda").write_text("#usda 1.0\n")
+        require_compile(
+            ROOT / "tests/integration/import_checks.mojo", directory / "import-checks", packages
+        )
+        subprocess.run(
+            [str(directory / "import-checks"), str(directory), str(search)], check=True
+        )
         require_compile(
             ROOT / "tests/reference/physics_inventory.mojo", directory / "inventory", packages
         )
@@ -385,6 +394,7 @@ def main() -> None:
             "variant-edit-targets",
             "primvars-normals-materials-camera",
             "api-schema-authoring",
+            "unregistered-schemas-physics-issues-layer-dependencies",
         ],
     }
     (BUILD / "verification.json").write_text(json.dumps(report, indent=2) + "\n")

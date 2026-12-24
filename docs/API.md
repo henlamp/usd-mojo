@@ -28,6 +28,11 @@ including inactive, abstract and undefined prims. These are composed prims, not
 raw layer specs. Prototype paths and anonymous layer identifiers are transient
 SDK identities. An unloaded payload can omit descendants and affect traversal.
 
+`applied_schemas`, `has_schema` and `closest_schema` include authored `apiSchemas`
+names without a registered schema, such as PhysX or Newton schemas whose plugin is
+not installed. These names follow the registered ones and carry no property
+definitions; `schema_types` lists what is registered.
+
 `asset_path` resolves in the composed attribute's layer context. Empty evaluated
 or resolved strings are preserved: they do not mean the authored string was empty.
 Unresolved composition arcs are available through `composition_errors`; resolver
@@ -70,7 +75,7 @@ to retain the original opinions. A population mask may exclude unrelated objects
 | Geometry | `visibility`, `purpose`, aligned `world_bounds`, flattened `inherited_primvar`. `instance_transforms` retains every PointInstancer slot; `instance_mask` supplies 0/1 visibility in the same order. Prototype transforms are optional. Curves, NURBS, subsets and subdivision properties are data access, not tessellation. |
 | Shading | `bound_material` supports material purposes and SDK collection/inherited bindings. `shader_graph` captures reachable property connections for a render context, retaining cycles and unresolved sources. Node values come from schema snapshots; shaders are not evaluated by the core. |
 | Animation | Joint order, skeleton-space transforms, skinning transforms and `skinned_points` use UsdSkel. Blend shapes, inbetweens and joint-order mapping precede skinning. Clip dictionaries preserve explicit and template definitions; value/time mapping is evaluated by the SDK. |
-| Assets | `dependencies` distinguishes layers, assets and unresolved paths in the stage's resolver context. `export_usdz` uses UsdUtils, refuses unsaved edits, unresolved dependencies and existing destinations, and publishes the completed package atomically. Generated clip manifests are SDK caches. |
+| Assets | `dependencies` distinguishes layers, assets and unresolved paths in the stage's resolver context. `layer_dependencies(filename)` lists the direct sublayers, references, payloads, assets and clip templates of one layer file without opening a stage or any dependency; an empty `resolved` marks a missing file. Pass the `ResolverContext` that will open the stage if it needs one. `export_usdz` uses UsdUtils, refuses unsaved edits, unresolved dependencies and existing destinations, and publishes the completed package atomically. Generated clip manifests are SDK caches. |
 | Runtime handoff | `SceneSnapshot` freezes composed opinions, including the session and selected working set. `paths`, `types` and `prototypes` align with contiguous borrowed Float64 world matrices. `value` reads the frozen description; external asset bytes are not copied. `poll_changes` consumes bounded SDK notice paths; `all_dirty` requires a full refresh. GPU transfers belong to runtime adapters. |
 
 `skinned_points` treats missing or blocked weights at the requested time as neutral.
@@ -148,6 +153,9 @@ listed separately rather than silently converted into supported constraints.
 `descriptors`, `field_names`, `value` and `links` expose resolved object frames,
 shape parameters, articulated bodies/joints, drives, collision groups and
 filtered pairs. Validity is explicit; invalid descriptors have no fields.
+`issues` reports authored input that the parser replaces silently: an unknown axis
+becomes X and a joint to a missing prim becomes a joint to the world (errors); a zero
+quaternion becomes no rotation (warning). The descriptors keep the SDK's values.
 Authored mass fields are retained without solver-specific mass derivation.
 Snapshot identity is prim path plus descriptor kind, not an engine index.
 

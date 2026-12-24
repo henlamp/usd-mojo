@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## Unreleased
+
+- `applied_schemas`, `has_schema` and `closest_schema` include authored API schemas
+  that are not registered, such as PhysX and Newton schemas.
+- `PhysicsSnapshot.issues` reports unknown axes, zero quaternions and joints to
+  missing prims, which the SDK parser reinterprets silently.
+- `PhysicsSnapshot` returns false for an unauthored `invertFilteredGroups` instead of
+  an uninitialized value.
+- `layer_dependencies` lists what one layer file refers to without opening a stage.
+
+## 0.3.0 — 2026-12-02
 
 - SDK physics inventory and descriptors, gravity defaults, collision topology,
   joint frames, limits, drives and rooted articulation arrays.

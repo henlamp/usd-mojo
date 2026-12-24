@@ -28,6 +28,7 @@ static_assert(PXR_VERSION == USDM_EXPECTED_SDK_VERSION, "Selected SDK differs fr
 #include <pxr/usd/sdf/schema.h>
 #include <pxr/usd/usd/attribute.h>
 #include <pxr/usd/usd/primRange.h>
+#include <pxr/usd/usd/primTypeInfo.h>
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/primvar.h>
@@ -52,6 +53,7 @@ static_assert(PXR_VERSION == USDM_EXPECTED_SDK_VERSION, "Selected SDK differs fr
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -338,6 +340,15 @@ USDM_API int32_t usdm_define_prim(uint64_t handle, const char *path,
 // Text query: 0=default traversal paths, 1=prim type, 2=attribute names,
 // 3=string/token value, 4=up axis. Counts include the trailing NUL byte.
 namespace {
+// GetAppliedSchemas reports the prim definition, which drops names without a
+// registered schema. Append those from the composed apiSchemas opinions.
+TfTokenVector applied_schemas(const UsdPrim &item) {
+    auto result = item.GetAppliedSchemas();
+    for (const auto &name : item.GetPrimTypeInfo().GetAppliedAPISchemas())
+        if (std::find(result.begin(), result.end(), name) == result.end())
+            result.push_back(name);
+    return result;
+}
 std::string text_query(uint64_t handle, const char *path, int32_t kind,
                        const char *name, double time, int32_t is_default) {
     std::string result;
@@ -363,8 +374,7 @@ std::string text_query(uint64_t handle, const char *path, int32_t kind,
         result = UsdGeomGetStageUpAxis(owner(handle).stage).GetString();
     } else if (kind == 5) {
         auto item = prim(handle, path);
-        auto schemas = item.GetAppliedSchemas();
-        for (const auto &schema : schemas)
+        for (const auto &schema : applied_schemas(item))
             result += schema.GetString() + "\n";
     } else if (kind == 6) {
         auto item = prim(handle, path);
@@ -390,7 +400,7 @@ std::string text_query(uint64_t handle, const char *path, int32_t kind,
         auto requested = attr_name(name);
         while (item && !item.IsPseudoRoot()) {
             bool found = false;
-            for (const auto &schema : item.GetAppliedSchemas())
+            for (const auto &schema : applied_schemas(item))
                 if (schema == requested)
                     found = true;
             if (found) {
@@ -896,6 +906,7 @@ USDM_API int32_t usdm_mesh_copy(uint64_t handle, float *points, int64_t np,
 #include "composition_bridge.h"
 
 #include "domains_bridge.h"
+#include "layer_dependencies_bridge.h"
 #include "physics_snapshot_bridge.h"
 
 #include "snapshot_bridge.h"

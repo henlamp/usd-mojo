@@ -18,6 +18,21 @@ struct PhysicsDescriptor(Copyable):
     var valid: Bool
 
 
+@fieldwise_init
+struct PhysicsIssue(Copyable):
+    """Authored input that the SDK parser replaced without reporting it.
+
+    Codes are `unknown_axis`, `zero_quaternion` and `missing_joint_target`;
+    severity is `error` or `warning`.
+    """
+
+    var path: String
+    var property: String
+    var severity: String
+    var code: String
+    var message: String
+
+
 struct PhysicsSnapshot(Movable):
     """Batched official SDK physics parsing at default time.
 
@@ -67,6 +82,28 @@ struct PhysicsSnapshot(Movable):
         for i in range(0, len(data), 3):
             result.append(
                 PhysicsDescriptor(data[i], data[i + 1], data[i + 2] == "1")
+            )
+        return result^
+
+    def issues(self) raises UsdError -> List[PhysicsIssue]:
+        """Return input the parser reinterpreted, ordered by path and property.
+
+        Descriptors keep the SDK's values and validity. An unknown axis is
+        parsed as X, a zero quaternion as no rotation and a joint to a missing
+        prim as a joint to the world. Transform rotations of ancestors and
+        joint targets are included, also outside the selected subtrees.
+        """
+        var data = _take_strings(
+            external_call["usdm_parsed_physics_issues", UInt64](self._handle)
+        )
+        if len(data) % 5:
+            raise UsdError(.internal, "Invalid physics issue snapshot")
+        var result = List[PhysicsIssue](capacity=len(data) // 5)
+        for i in range(0, len(data), 5):
+            result.append(
+                PhysicsIssue(
+                    data[i], data[i + 1], data[i + 2], data[i + 3], data[i + 4]
+                )
             )
         return result^
 

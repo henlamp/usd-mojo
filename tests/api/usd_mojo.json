@@ -19,6 +19,7 @@
     "JointData",
     "JointFrameData",
     "Layer",
+    "LayerDependency",
     "LayerOffset",
     "LoadRule",
     "LocalMatrixEdit",
@@ -32,6 +33,7 @@
     "NamespaceEditor",
     "PhysicsDescriptor",
     "PhysicsInventory",
+    "PhysicsIssue",
     "PhysicsSceneData",
     "PhysicsSnapshot",
     "PrimArc",
@@ -91,6 +93,7 @@
     "instance_mask",
     "instance_transforms",
     "joint_transforms",
+    "layer_dependencies",
     "load_rules",
     "mute_layer",
     "muted_layers",
@@ -295,11 +298,30 @@
     "assets.AssetDependency.path": [
       "var path: String"
     ],
+    "assets.LayerDependency": [
+      "@fieldwise_init struct LayerDependency(Copyable)"
+    ],
+    "assets.LayerDependency.identifier": [
+      "var identifier: String"
+    ],
+    "assets.LayerDependency.kind": [
+      "var kind: String"
+    ],
+    "assets.LayerDependency.path": [
+      "var path: String"
+    ],
+    "assets.LayerDependency.resolved": [
+      "var resolved: String"
+    ],
     "assets.dependencies": [
       "def dependencies(stage: Stage) raises UsdError -> List[AssetDependency]"
     ],
     "assets.export_usdz": [
       "def export_usdz(stage: Stage, filename: String) raises UsdError"
+    ],
+    "assets.layer_dependencies": [
+      "def layer_dependencies( var filename: String, ) raises UsdError -> List[LayerDependency]",
+      "def layer_dependencies( var filename: String, context: ResolverContext ) raises UsdError -> List[LayerDependency]"
     ],
     "authoring.AttributeEdit": [
       "@fieldwise_init struct AttributeEdit(Copyable)"
@@ -1584,6 +1606,24 @@
     "physics_snapshot.PhysicsDescriptor.valid": [
       "var valid: Bool"
     ],
+    "physics_snapshot.PhysicsIssue": [
+      "@fieldwise_init struct PhysicsIssue(Copyable)"
+    ],
+    "physics_snapshot.PhysicsIssue.code": [
+      "var code: String"
+    ],
+    "physics_snapshot.PhysicsIssue.message": [
+      "var message: String"
+    ],
+    "physics_snapshot.PhysicsIssue.path": [
+      "var path: String"
+    ],
+    "physics_snapshot.PhysicsIssue.property": [
+      "var property: String"
+    ],
+    "physics_snapshot.PhysicsIssue.severity": [
+      "var severity: String"
+    ],
     "physics_snapshot.PhysicsSnapshot": [
       "struct PhysicsSnapshot(Movable)"
     ],
@@ -1600,6 +1640,9 @@
     ],
     "physics_snapshot.PhysicsSnapshot.field_names": [
       "def field_names(self, index: Int) raises UsdError -> List[String]"
+    ],
+    "physics_snapshot.PhysicsSnapshot.issues": [
+      "def issues(self) raises UsdError -> List[PhysicsIssue]"
     ],
     "physics_snapshot.PhysicsSnapshot.link_names": [
       "def link_names(self, index: Int) raises UsdError -> List[String]"

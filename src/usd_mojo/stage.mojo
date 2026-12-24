@@ -678,6 +678,12 @@ struct Stage(Movable):
         return self._text(1, path)
 
     def applied_schemas(self, var path: String) raises UsdError -> List[String]:
+        """Applied API schemas, including authored names without a registered
+        schema, such as those of an engine plugin that is not installed.
+
+        Registered schemas come first in SDK order; the others follow in their
+        composed `apiSchemas` order.
+        """
         return _nonempty_lines(self._text(5, path))
 
     def has_schema(

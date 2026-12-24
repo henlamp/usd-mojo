@@ -5,6 +5,7 @@ from std.collections import Array, ImmSpan
 from std.ffi import c_int, external_call
 from std.memory import Pointer
 from .stage import Stage
+from .resolver import ResolverContext
 from .errors import UsdError
 from ._bridge import _StringsOwner, _c_bytes, _error, _check, _take_strings
 
@@ -27,6 +28,64 @@ def dependencies(stage: Stage) raises UsdError -> List[AssetDependency]:
     for i in range(0, len(fields), 2):
         result.append(AssetDependency(fields[i], fields[i + 1]))
     return result^
+
+
+@fieldwise_init
+struct LayerDependency(Copyable):
+    """One direct dependency of a layer.
+
+    `kind` is `sublayer`, `reference`, `payload`, `asset` or `clip_template`.
+    `path` is the authored text. `identifier` is that path after expression
+    evaluation, anchored to the layer; it is empty if evaluation failed.
+    `resolved` is empty if nothing was found. A clip template names a pattern
+    and is never resolved.
+    """
+
+    var kind: String
+    var path: String
+    var identifier: String
+    var resolved: String
+
+
+def _layer_dependencies(
+    var filename: String, context: UInt64
+) raises UsdError -> List[LayerDependency]:
+    var name = _c_bytes(filename)
+    var fields = _take_strings(
+        external_call["usdm_layer_dependencies", UInt64](
+            name.unsafe_ptr(), context
+        )
+    )
+    if len(fields) % 4:
+        raise UsdError(.internal, "Invalid layer dependency snapshot")
+    var result = List[LayerDependency](capacity=len(fields) // 4)
+    for i in range(0, len(fields), 4):
+        result.append(
+            LayerDependency(
+                fields[i], fields[i + 1], fields[i + 2], fields[i + 3]
+            )
+        )
+    return result^
+
+
+def layer_dependencies(
+    var filename: String,
+) raises UsdError -> List[LayerDependency]:
+    """List what one layer file refers to, without opening a stage.
+
+    Only this layer is read; its dependencies are resolved but not opened, so
+    missing files are reported instead of failing. All variants are covered.
+    Deleted list items and references within the layer are left out. Entries are
+    unique and sorted. Expressions use the variables of this layer alone.
+    """
+    return _layer_dependencies(filename^, 0)
+
+
+def layer_dependencies(
+    var filename: String, context: ResolverContext
+) raises UsdError -> List[LayerDependency]:
+    """Resolve in the context that will also be used to open the stage."""
+    return _layer_dependencies(filename^, context._handle)
 
 
 def export_usdz(stage: Stage, filename: String) raises UsdError:

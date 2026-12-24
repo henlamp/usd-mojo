@@ -1,0 +1,50 @@
+#usda 1.0
+(
+    expressionVariables = {
+        string NAME = "asset"
+    }
+    subLayers = [
+        @./missing_sublayer.usda@
+    ]
+)
+
+def "World" (
+    assetInfo = {
+        asset identifier = @./own_identifier.usda@
+        asset preview = @./missing_preview.png@
+    }
+    prepend references = [
+        @./asset.usda@</Asset>,
+        </Internal>,
+        @`None`@,
+        @`"./${NAME}.usda"`@,
+        @`if(${NAME}, "./broken.usda")`@
+    ]
+    delete references = @./deleted.usda@
+    prepend payload = @./missing_payload.usda@
+    clips = {
+        dictionary default = {
+            asset[] assetPaths = [@./composed.usda@]
+            string primPath = "/World"
+            string templateAssetPath = "./clip.###.usda"
+        }
+    }
+    prepend variantSets = "look"
+)
+{
+    asset texture = @./missing_texture.png@
+    asset searched = @searched.usda@
+    asset animated.timeSamples = {
+        0: @./missing_frame.png@,
+        1: @./asset.usda@,
+    }
+
+    variantSet "look" = {
+        "unselected" (
+            prepend references = @./missing_variant.usda@
+        ) {
+        }
+    }
+}
+
+def "Internal" {}
