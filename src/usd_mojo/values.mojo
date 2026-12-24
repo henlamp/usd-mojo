@@ -6,12 +6,15 @@ from std.io import Writer
 
 @fieldwise_init
 struct Vector3(Equatable, ImplicitlyCopyable, Writable):
+    """Three Float64 components in USD order."""
+
     var x: Float64
     var y: Float64
     var z: Float64
     comptime zero = Self(0, 0, 0)
 
     def write_to(self, mut writer: Some[Writer]):
+        """Write all components."""
         writer.write("Vector3(", self.x, ", ", self.y, ", ", self.z, ")")
 
 
@@ -26,6 +29,7 @@ struct Quaternion(Equatable, ImplicitlyCopyable, Writable):
     comptime identity = Self(1, 0, 0, 0)
 
     def write_to(self, mut writer: Some[Writer]):
+        """Write all components, scalar first."""
         writer.write(
             "Quaternion(", self.w, ", ", self.x, ", ", self.y, ", ", self.z, ")"
         )

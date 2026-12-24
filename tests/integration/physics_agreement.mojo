@@ -4,10 +4,12 @@
 
 The snapshot itself is compared with the SDK in tools/physics_snapshot_check.py.
 """
+from std.collections import ImmSpan
 from std.math import isfinite, sqrt
 from std.sys import argv
 from std.testing import assert_equal, assert_true
 from usd_mojo import (
+    ArticulationSnapshot,
     JointFrameData,
     PhysicsSnapshot,
     Quaternion,
@@ -34,12 +36,14 @@ struct Parsed(Movable):
     var index: Int
     var path: String
     var compared: Int
+    var articulations: Int
 
     def __init__(out self, var snapshot: PhysicsSnapshot):
         self.snapshot = snapshot^
         self.index = 0
         self.path = String("")
         self.compared = 0
+        self.articulations = 0
 
     def number(self, name: String, component: Int = 0) raises -> Float64:
         return self.snapshot.value(self.index, name).numbers[component]
@@ -270,7 +274,164 @@ def check_material(stage: Stage, mut parsed: Parsed) raises:
                 parsed.expect("density", material.density)
 
 
-def check_file(filename: String) raises -> Int:
+def expect_row(
+    snapshot: PhysicsSnapshot,
+    index: Int,
+    field: String,
+    values: ImmSpan[Float32, _],
+    row: Int,
+    width: Int,
+) raises -> Int:
+    """Compare one packed row with a parsed field; absent fields must be NaN."""
+    var present = field in snapshot.field_names(index)
+    for i in range(width):
+        var actual = Float64(values[row * width + i])
+        if present:
+            assert_equal(actual, snapshot.value(index, field).numbers[i], field)
+        else:
+            assert_true(actual != actual, field)
+    return width
+
+
+def flag(snapshot: PhysicsSnapshot, index: Int, field: String) raises -> Int32:
+    if field not in snapshot.field_names(index):
+        return 0
+    return Int32(snapshot.value(index, field).unsigned_integers[0])
+
+
+def dof_prefix(kind: String, axis: Int32, dof: Int) -> String:
+    """Field prefix of one of the seven packed joint axes."""
+    var names: List[String] = [
+        "distance", "transX", "transY", "transZ", "rotX", "rotY", "rotZ"
+    ]
+    if kind == "D6Joint":
+        return names[dof] + "."
+    if (
+        (kind == "RevoluteJoint" and dof == 4 + Int(axis))
+        or (kind == "PrismaticJoint" and dof == 1 + Int(axis))
+        or (kind == "DistanceJoint" and dof == 0)
+    ):
+        return ""
+    return "absent."
+
+
+def check_articulation(
+    snapshot: PhysicsSnapshot, path: String
+) raises -> Int:
+    """Every packed articulation array must repeat the parsed descriptors."""
+    var indices = Dict[String, Int]()
+    var descriptors = snapshot.descriptors()
+    for i in range(len(descriptors)):
+        ref item = descriptors[i]
+        if item.kind == "RigidBody" or item.kind.endswith("Joint"):
+            indices[item.path] = i
+    var art = ArticulationSnapshot(snapshot, path)
+    var bodies = art.bodies()
+    var joints = art.joints()
+    var kinds = art.joint_kinds()
+    var n = 0
+    for i in range(len(bodies)):
+        var at = indices[bodies[i]]
+        n += expect_row(snapshot, at, "mass", art.masses(), i, 1)
+        n += expect_row(snapshot, at, "density", art.densities(), i, 1)
+        n += expect_row(
+            snapshot, at, "centerOfMass", art.centers_of_mass(), i, 3
+        )
+        n += expect_row(
+            snapshot, at, "diagonalInertia", art.diagonal_inertias(), i, 3
+        )
+        n += expect_row(
+            snapshot, at, "principalAxes", art.principal_axes(), i, 4
+        )
+        n += expect_row(snapshot, at, "position", art.positions(), i, 3)
+        n += expect_row(snapshot, at, "orientation", art.orientations(), i, 4)
+        n += expect_row(
+            snapshot, at, "linearVelocity", art.linear_velocities(), i, 3
+        )
+        n += expect_row(
+            snapshot, at, "angularVelocity", art.angular_velocities(), i, 3
+        )
+    var drive_fields: List[String] = [
+        "targetPosition",
+        "targetVelocity",
+        "forceLimit",
+        "stiffness",
+        "damping",
+    ]
+    for i in range(len(joints)):
+        var at = indices[joints[i]]
+        assert_equal(descriptors[at].kind, kinds[i])
+        for side in range(2):
+            n += expect_row(
+                snapshot,
+                at,
+                String("position", side),
+                art.joint_positions(),
+                2 * i + side,
+                3,
+            )
+            n += expect_row(
+                snapshot,
+                at,
+                String("orientation", side),
+                art.joint_orientations(),
+                2 * i + side,
+                4,
+            )
+        assert_equal(
+            art.distance_enabled()[2 * i], flag(snapshot, at, "minEnabled")
+        )
+        assert_equal(
+            art.distance_enabled()[2 * i + 1], flag(snapshot, at, "maxEnabled")
+        )
+        for dof in range(7):
+            var slot = 7 * i + dof
+            var prefix = dof_prefix(kinds[i], art.axes()[i], dof)
+            assert_equal(
+                art.limit_enabled()[slot],
+                flag(snapshot, at, prefix + "limit.enabled"),
+            )
+            assert_equal(
+                art.drive_enabled()[slot],
+                flag(snapshot, at, prefix + "drive.enabled"),
+            )
+            assert_equal(
+                art.drive_acceleration()[slot],
+                flag(snapshot, at, prefix + "drive.acceleration"),
+            )
+            n += expect_row(
+                snapshot, at, prefix + "limit.lower", art.limits(), 2 * slot, 1
+            )
+            n += expect_row(
+                snapshot,
+                at,
+                prefix + "limit.upper",
+                art.limits(),
+                2 * slot + 1,
+                1,
+            )
+            for f in range(5):
+                n += expect_row(
+                    snapshot,
+                    at,
+                    prefix + "drive." + drive_fields[f],
+                    art.drives(),
+                    5 * slot + f,
+                    1,
+                )
+    return n
+
+
+def is_tree(snapshot: PhysicsSnapshot, path: String) raises -> Bool:
+    try:
+        _ = ArticulationSnapshot(snapshot, path)
+        return True
+    except e:
+        assert_equal(e.kind, UsdErrorKind.invalid_data)
+        return False
+
+
+def check_file(filename: String, mut articulations: Int) raises -> Int:
     var stage = Stage(filename)
     var snapshot = PhysicsSnapshot(stage, check_issues=True)
     var codes = List[String]()
@@ -288,6 +449,13 @@ def check_file(filename: String) raises -> Int:
             check_joint(stage, parsed, item.kind, codes)
         elif item.kind.endswith("Shape"):
             check_shape(stage, parsed, codes)
+        elif item.kind == "Articulation":
+            # Broken fixtures and a lone link on the world form no rooted tree.
+            if is_tree(parsed.snapshot, item.path):
+                parsed.articulations += 1
+                parsed.compared += check_articulation(
+                    parsed.snapshot, item.path
+                )
         elif item.kind == "RigidBody":
             check_body(stage, parsed)
         elif item.kind == "RigidBodyMaterial":
@@ -299,12 +467,15 @@ def check_file(filename: String) raises -> Int:
                 parsed.expect("gravityMagnitude", scene.gravity_magnitude)
             else:
                 assert_equal(scene.gravity_magnitude, 981)
+    articulations += parsed.articulations
     return parsed.compared
 
 
 def main() raises:
     var compared = 0
+    var articulations = 0
     for i in range(1, len(argv())):
-        compared += check_file(String(argv()[i]))
-    assert_true(compared > 200)
+        compared += check_file(String(argv()[i]), articulations)
+    assert_equal(articulations, 4)
+    assert_true(compared > 1000)
     print("PASS typed physics readers agree with the snapshot:", compared)

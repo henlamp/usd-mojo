@@ -94,7 +94,7 @@ USDM_API int32_t usdm_native_array_write(uint64_t h, const char *path, const cha
         auto a = p.GetAttribute(n);
         require(!a || a.GetTypeName() == t, "Existing attribute has a different USD type");
         fill_array(input, data, uint64_t(components));
-        if (!a) a = p.CreateAttribute(n, t, true);
+        if (!a) a = p.CreateAttribute(n, t, custom_name(n));
         require(a.Set(input.value, tc), "Cannot author native array");
         return int32_t(0);
     }, int32_t(-1));

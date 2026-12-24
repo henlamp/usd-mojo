@@ -9,6 +9,11 @@ from ._bridge import _c_bytes, _take_strings
 
 @fieldwise_init
 struct ShaderConnection(Copyable):
+    """Connection between two property paths.
+
+    `resolved` is False if the source does not exist.
+    """
+
     var destination: String
     var source: String
     var resolved: Bool
@@ -16,6 +21,8 @@ struct ShaderConnection(Copyable):
 
 @fieldwise_init
 struct ShaderGraph(Copyable):
+    """Prim paths that a material reaches and the connections between them."""
+
     var nodes: List[String]
     var connections: List[ShaderConnection]
 

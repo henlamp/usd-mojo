@@ -20,6 +20,11 @@ comptime _UNBOUNDED = Float64(0.5e38)
 
 @fieldwise_init
 struct MassData(ImplicitlyCopyable):
+    """Authored mass properties; zero requests a value derived by the solver.
+
+    `has_center_of_mass` is False for the USD fallback of minus infinity.
+    """
+
     var mass: Float64
     var density: Float64
     var center_of_mass: Vector3
@@ -30,6 +35,11 @@ struct MassData(ImplicitlyCopyable):
 
 @fieldwise_init
 struct BodyData(ImplicitlyCopyable):
+    """Authored rigid body state in local space.
+
+    Angular velocity is in degrees per second.
+    """
+
     var enabled: Bool
     var kinematic: Bool
     var mass: MassData
@@ -54,6 +64,11 @@ struct MaterialData(Copyable):
 
 @fieldwise_init
 struct DriveData(Copyable):
+    """Authored drive; `enabled` states whether the drive schema is applied.
+
+    `mode` is `force` or `acceleration`. An infinite maximum force is unlimited.
+    """
+
     var enabled: Bool
     var mode: String
     var stiffness: Float64
@@ -90,6 +105,7 @@ struct JointData(Copyable):
 def read_mass(
     stage: Stage, var path: String, time: TimeCode = .default
 ) raises UsdError -> MassData:
+    """Read authored mass properties; without `PhysicsMassAPI` all are unset."""
     if not stage.has_schema(path, "PhysicsMassAPI"):
         return MassData(0, 0, .zero, False, .zero, .identity)
     var com = stage.read_vector3(path, "physics:centerOfMass", time)
@@ -107,6 +123,7 @@ def read_mass(
 def read_body(
     stage: Stage, var path: String, time: TimeCode = .default
 ) raises UsdError -> BodyData:
+    """Read a rigid body; a prim without `PhysicsRigidBodyAPI` raises."""
     if not stage.has_schema(path, "PhysicsRigidBodyAPI"):
         raise UsdError(.type_mismatch, "Prim has no PhysicsRigidBodyAPI")
     return BodyData(
@@ -121,6 +138,11 @@ def read_body(
 def read_material(
     stage: Stage, var collider_path: String, time: TimeCode = .default
 ) raises UsdError -> MaterialData:
+    """Read the physics material bound to or inherited by a collider.
+
+    The SDK parser ignores the binding if the collider lacks
+    `MaterialBindingAPI`.
+    """
     var path = stage.physics_material_path(collider_path)
     if path.byte_length() == 0 or not stage.has_schema(
         path, "PhysicsMaterialAPI"
@@ -139,6 +161,11 @@ def read_material(
 def read_drive(
     stage: Stage, var path: String, instance: String, time: TimeCode = .default
 ) raises UsdError -> DriveData:
+    """Read the drive for one axis.
+
+    `instance` is `angular`, `linear`, `transX` to `transZ`, `rotX` to `rotZ` or
+    `distance`.
+    """
     if not stage.has_schema(path, String("PhysicsDriveAPI:", instance)):
         return DriveData(False, "force", 0, 0, 0, 0, 0)
     var prefix = String("drive:", instance, ":physics:")
@@ -166,6 +193,12 @@ def _endpoint(
 
 @fieldwise_init
 struct JointFrameData(Copyable):
+    """Frames, bodies and break limits that all joint types share.
+
+    An empty body path is the world. Local positions are authored values without
+    the body's scale.
+    """
+
     var kind: String
     var enabled: Bool
     var collision_enabled: Bool
@@ -219,6 +252,10 @@ def _joint_frame(
 
 @fieldwise_init
 struct SphericalJointData(Copyable):
+    """Spherical joint with cone angles in degrees; a negative angle is
+    unlimited.
+    """
+
     var frame: JointFrameData
     var axis: String
     var cone_angle0: Float64
@@ -241,6 +278,8 @@ def read_spherical_joint(
 
 @fieldwise_init
 struct DistanceJointData(Copyable):
+    """Distance joint limits in stage units; a negative value is unlimited."""
+
     var frame: JointFrameData
     var minimum: Float64
     var maximum: Float64
@@ -261,6 +300,8 @@ def read_distance_joint(
 
 @fieldwise_init
 struct AxisLimitData(ImplicitlyCopyable):
+    """Limit of one D6 axis; `low` above `high` locks the axis."""
+
     var applied: Bool
     var low: Float64
     var high: Float64
@@ -284,6 +325,10 @@ def read_axis_limit(
 def read_joint(
     stage: Stage, var path: String, time: TimeCode = .default
 ) raises UsdError -> JointData:
+    """Read a fixed, revolute or prismatic joint with its drive.
+
+    The other joint types have their own readers.
+    """
     var kind = stage.prim_type(path)
     if (
         kind != "PhysicsFixedJoint"
@@ -336,12 +381,19 @@ def read_joint(
 
 @fieldwise_init
 struct PhysicsSceneData(ImplicitlyCopyable):
+    """Gravity direction and magnitude in stage units per second squared."""
+
     var gravity_direction: Vector3
     var gravity_magnitude: Float64
 
 
 @fieldwise_init
 struct CollisionData(Copyable):
+    """Authored collider settings.
+
+    `approximation` is empty without `PhysicsMeshCollisionAPI`.
+    """
+
     var path: String
     var geometry_type: String
     var enabled: Bool
@@ -408,6 +460,7 @@ def resolve_physics_scene(
 def read_collision(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> CollisionData:
+    """Read a collider; a prim without `PhysicsCollisionAPI` raises."""
     if not stage.has_schema(path, "PhysicsCollisionAPI"):
         raise UsdError(.type_mismatch, "Prim has no PhysicsCollisionAPI")
     var approximation = String("")

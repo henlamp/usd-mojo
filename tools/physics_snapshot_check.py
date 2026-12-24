@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
+from robot_check import check as check_robot
 
 
 FIXTURES = (
@@ -14,6 +15,7 @@ FIXTURES = (
     "physics_issues.usda",
     "physics_frames.usda",
     "physics_units.usda",
+    "batched_scene.usda",
 )
 DOFS = {"distance", "transX", "transY", "transZ", "rotX", "rotY", "rotZ"}
 DRIVES = {"D6Joint": DOFS, "RevoluteJoint": {"angular"}, "PrismaticJoint": {"linear"}}
@@ -117,6 +119,9 @@ def check(root: Path, directory: Path, compile_consumer, imports: Path):
     agreement = directory / "physics-agreement"
     compile_consumer(root / "tests/integration/physics_agreement.mojo", agreement, imports)
     fixtures = [str(root / "tests/fixtures" / name) for name in FIXTURES]
+    # The robot authored through this library must parse like any other scene.
+    robot = check_robot(directory, compile_consumer, root, imports)
+    fixtures.append(str(directory / "robot.usda"))
     subprocess.run([str(agreement), *fixtures], check=True)
     compared = 0
     numeric = 0
@@ -147,9 +152,8 @@ def check(root: Path, directory: Path, compile_consumer, imports: Path):
         "rel1": "rel1",
         "rigidBody": "rigidBody",
     }
-    for name in FIXTURES:
-        filename = root / "tests/fixtures" / name
-        stage = Usd.Stage.Open(str(filename))
+    for filename in fixtures:
+        stage = Usd.Stage.Open(filename)
         wanted = UsdPhysics.UsdPhysicsLoadStageFromPrimRange(stage, [Sdf.Path("/")])
         records = {}
         links = {}
@@ -157,7 +161,7 @@ def check(root: Path, directory: Path, compile_consumer, imports: Path):
         rows = [
             line.split("\t")
             for line in subprocess.check_output(
-                [str(executable), str(filename)], text=True
+                [str(executable), filename], text=True
             ).splitlines()
         ]
         issues += compare_issues(stage, rows)
@@ -242,11 +246,12 @@ def check(root: Path, directory: Path, compile_consumer, imports: Path):
                             for a, b in zip(actual, reference, strict=True)
                         ), (key, field, actual, reference)
                         numeric += len(actual)
-        assert records == expected, (name, records, expected)
+        assert records == expected, (filename, records, expected)
     return {
         "status": "passed",
         "sdk_link_groups": compared,
         "sdk_numeric_components": numeric,
         "sdk_issues": issues,
-        "fixtures": len(FIXTURES),
+        "fixtures": len(fixtures),
+        "authored_robot": robot,
     }

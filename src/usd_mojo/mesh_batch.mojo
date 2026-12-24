@@ -88,6 +88,7 @@ struct MeshBatch(Movable):
         return self._view[.float32](0)
 
     def face_counts(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Vertices per face for all sources, in source order."""
         return self._view[.int32](1)
 
     def face_indices(self) -> ImmSpan[Int32, origin_of(self)]:
@@ -99,9 +100,11 @@ struct MeshBatch(Movable):
         return self._view[.int64](3)
 
     def face_offsets(self) -> ImmSpan[Int64, origin_of(self)]:
+        """Source boundaries counted in faces."""
         return self._view[.int64](4)
 
     def index_offsets(self) -> ImmSpan[Int64, origin_of(self)]:
+        """Source boundaries counted in face indices."""
         return self._view[.int64](5)
 
     def geometry_indices(self) -> ImmSpan[Int32, origin_of(self)]:

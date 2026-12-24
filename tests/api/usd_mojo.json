@@ -590,9 +590,6 @@
     "errors.UsdErrorKind.write_to": [
       "def write_to(self, mut writer: Some[Writer])"
     ],
-    "geometry.body": [
-      "def body[width: Int](i: Int) {var source, var target, var m}"
-    ],
     "geometry.transform_points_into": [
       "def transform_points_into( points: ImmSpan[Float32, _], matrix: ImmSpan[Float64, _], output: MutSpan[Float64, _], ) raises UsdError"
     ],
@@ -2065,7 +2062,8 @@
       "def applied_schemas(self, var path: String) raises UsdError -> List[String]"
     ],
     "stage.Stage.apply_schema": [
-      "def apply_schema( mut self, var path: String, var schema: String, var instance: String = \"\", ) raises UsdError"
+      "def apply_schema( mut self, var path: String, var schema: String, var instance: String = \"\", ) raises UsdError",
+      "def apply_schema( mut self, var path: String, var schema: String, var instance: String = \"\", *, allow_unregistered: Bool, ) raises UsdError"
     ],
     "stage.Stage.asset_path": [
       "def asset_path( self, path: String, name: String, time: TimeCode = .default, index: Int = 0, ) raises UsdError -> AssetPathData"
@@ -2375,6 +2373,18 @@
     ],
     "value.Value.__init__": [
       "def __init__(out self, var type_name: String)"
+    ],
+    "value.Value.as_bool": [
+      "def as_bool(self) raises UsdError -> Bool"
+    ],
+    "value.Value.as_float": [
+      "def as_float(self) raises UsdError -> Float64"
+    ],
+    "value.Value.as_int": [
+      "def as_int(self) raises UsdError -> Int"
+    ],
+    "value.Value.as_string": [
+      "def as_string(self) raises UsdError -> String"
     ],
     "value.Value.floating": [
       "@staticmethod def floating(var type_name: String, var values: List[Float64]) -> Self"

@@ -8,8 +8,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from api_coverage import check as check_coverage
+from api_reference import check as check_reference
 from build import BUILD, ROOT, build, require_compile, require_rejection
 from catalog_check import check as check_catalog
 from check_api import check as check_api
@@ -166,9 +169,14 @@ def Mesh "Bad" {
 
 def main() -> None:
     api_report = check_api()
+    check_reference()
     library = build(native_tests=True)
     subprocess.run([str(BUILD / "native" / "diagnostic_ownership")], check=True)
-    with tempfile.TemporaryDirectory(prefix="acceptance-", dir=BUILD) as temp:
+    with (
+        ThreadPoolExecutor(1) as background,
+        tempfile.TemporaryDirectory(prefix="acceptance-", dir=BUILD) as temp,
+    ):
+        coverage = background.submit(check_coverage)
         directory = Path(temp)
         # Author only copies of fixtures: tests must not dirty source assets.
         for item in (ROOT / "tests" / "fixtures").glob("*.usda"):
@@ -296,6 +304,16 @@ def main() -> None:
             [str(directory / "import-checks"), str(directory), str(search)], check=True
         )
         require_compile(
+            ROOT / "tests/integration/authoring_contracts.mojo",
+            directory / "authoring-contracts",
+            packages,
+        )
+        authored_directory = directory / "authoring"
+        shutil.copytree(ROOT / "tests/fixtures/plugin", authored_directory / "plugin")
+        subprocess.run(
+            [str(directory / "authoring-contracts"), str(authored_directory)], check=True
+        )
+        require_compile(
             ROOT / "tests/reference/physics_inventory.mojo", directory / "inventory", packages
         )
         subprocess.run(
@@ -350,9 +368,11 @@ def main() -> None:
         )
         catalog_report = check_catalog(directory, require_compile, packages, library)
         spline_report = check_splines(directory, require_compile, packages)
+        coverage_report = coverage.result()
     report = {
         "status": "passed",
         "api": api_report,
+        "api_coverage": coverage_report,
         "typed_values": value_report,
         "physics_snapshot": physics_snapshot_report,
         "graphics": graphics_report,
@@ -380,6 +400,7 @@ def main() -> None:
             "usda-usdc-roundtrips",
             "c-abi-buffer-boundaries",
             "sdk-diagnostic-owner-cleanup",
+            "every-public-function-is-tested",
             "invalid-topology",
             "copy-rejection",
             "precompiled-consumer",

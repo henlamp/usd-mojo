@@ -33,10 +33,14 @@ def _geom_text(
 def visibility(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> String:
+    """Computed visibility including ancestors: `inherited` or `invisible`."""
     return _geom_text(stage, path, 0, time)
 
 
 def purpose(stage: Stage, path: String) raises UsdError -> String:
+    """Computed purpose including ancestors: `default`, `render`, `proxy` or
+    `guide`.
+    """
     return _geom_text(stage, path, 1, .default)
 
 
@@ -120,6 +124,10 @@ def instance_mask(
 def bound_material(
     stage: Stage, path: String, material_purpose: String = ""
 ) raises UsdError -> String:
+    """Path of the resolved material, or an empty string.
+
+    `material_purpose` is empty for all purposes, `preview` or `full`.
+    """
     var p = _c_bytes(path)
     var m = _c_bytes(material_purpose)
     return _take_text(
@@ -148,18 +156,21 @@ def _skeleton(
 
 
 def skeleton_joints(stage: Stage, path: String) raises UsdError -> Value:
+    """Joint order of a skeleton as a `token[]` value."""
     return _skeleton(stage, path, "", 0, .default)
 
 
 def joint_transforms(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> Value:
+    """Animated joint matrices in skeleton space, in joint order."""
     return _skeleton(stage, path, "", 1, time)
 
 
 def skinning_transforms(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> Value:
+    """Matrices from bind pose to animated pose, in joint order."""
     return _skeleton(stage, path, "", 2, time)
 
 
@@ -174,6 +185,8 @@ def skinned_points(
 def collection_members(
     stage: Stage, path: String, name: String
 ) raises UsdError -> List[String]:
+    """Paths that a collection includes, with expansion and exclusions applied.
+    """
     var p = _c_bytes(path)
     var n = _c_bytes(name)
     return _take_strings(

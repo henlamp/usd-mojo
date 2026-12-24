@@ -45,6 +45,7 @@ def main() raises:
     var document = MaterialXDocument(a[1], a[2])
     assert_equal(len(document.validate()), 0)
     assert_equal(document.renderables()[0], String("out"))
+    assert_true("combine" in document.nodes())
     var original = document.content()
     var shader = document.shader("out")
     print("SOURCE_BEGIN_MSL")

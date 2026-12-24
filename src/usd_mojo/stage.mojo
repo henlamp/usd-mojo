@@ -39,6 +39,7 @@ struct TimeCode(ImplicitlyCopyable):
 
     @staticmethod
     def at(value: Float64) raises UsdError -> Self:
+        """Numeric time code; NaN and infinity are rejected."""
         if not isfinite(value):
             raise UsdError(.invalid_argument, "USD time code must be finite")
         return Self(value, False)
@@ -58,9 +59,11 @@ struct MeshData(Copyable):
     var face_vertex_indices: List[Int32]
 
     def point_count(self) -> Int:
+        """Number of points, not of components."""
         return len(self.points) // 3
 
     def face_count(self) -> Int:
+        """Number of polygons."""
         return len(self.face_vertex_counts)
 
 
@@ -180,6 +183,7 @@ struct Stage(Movable):
     def read_value(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> Value:
+        """Read a composed attribute of any type that `Value` supports."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         _validate_time(time)
@@ -252,6 +256,7 @@ struct Stage(Movable):
         offset: Float64 = 0,
         scale: Float64 = 1,
     ) raises UsdError:
+        """Add the weakest sublayer to the current edit target's layer."""
         var _asset_path_utf8 = _c_bytes(asset_path)
         _check(
             Int64(
@@ -265,6 +270,7 @@ struct Stage(Movable):
         )
 
     def set_default_prim(mut self, var path: String) raises UsdError:
+        """Author the root prim that references without a prim path target."""
         var _path_utf8 = _c_bytes(path)
         _check(
             Int64(
@@ -281,6 +287,9 @@ struct Stage(Movable):
         var choice: String,
         create: Bool = False,
     ) raises UsdError:
+        """Author a variant selection; `create=True` adds a missing set or
+        variant.
+        """
         var _path_utf8 = _c_bytes(path)
         var _set_name_utf8 = _c_bytes(set_name)
         var _choice_utf8 = _c_bytes(choice)
@@ -313,11 +322,13 @@ struct Stage(Movable):
         )
 
     def edit_root(mut self) raises UsdError:
+        """Direct further edits to the root layer again."""
         _check(Int64(external_call["usdm_root_edit", c_int](self._handle)))
 
     def add_relationship_target(
         mut self, var path: String, var name: String, var target: String
     ) raises UsdError:
+        """Add one target, creating the relationship if needed."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         var _target_utf8 = _c_bytes(target)
@@ -336,6 +347,7 @@ struct Stage(Movable):
     def clear_relationship_targets(
         mut self, var path: String, var name: String
     ) raises UsdError:
+        """Author an empty target list, which hides weaker targets."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         var empty = String("")
@@ -353,6 +365,7 @@ struct Stage(Movable):
         )
 
     def default_prim(self) raises UsdError -> String:
+        """Path of the default prim, or an empty string."""
         return self._text(12)
 
     def material_path(
@@ -369,14 +382,13 @@ struct Stage(Movable):
         """
         return self._text(11, path, name)
 
-    def apply_schema(
+    def _apply_schema(
         mut self,
         var path: String,
         var schema: String,
-        var instance: String = "",
+        var instance: String,
+        allow_unregistered: Bool,
     ) raises UsdError:
-        """Apply a registered single/multiple-apply API schema after SDK validation.
-        """
         var _path_utf8 = _c_bytes(path)
         var _schema_utf8 = _c_bytes(schema)
         var _instance_utf8 = _c_bytes(instance)
@@ -387,9 +399,39 @@ struct Stage(Movable):
                     _path_utf8.unsafe_ptr(),
                     _schema_utf8.unsafe_ptr(),
                     _instance_utf8.unsafe_ptr(),
+                    c_int(allow_unregistered),
                 )
             )
         )
+
+    def apply_schema(
+        mut self,
+        var path: String,
+        var schema: String,
+        var instance: String = "",
+    ) raises UsdError:
+        """Apply a registered single/multiple-apply API schema after SDK validation.
+
+        A name without a registered schema raises `not_found`.
+        """
+        self._apply_schema(path^, schema^, instance^, False)
+
+    def apply_schema(
+        mut self,
+        var path: String,
+        var schema: String,
+        var instance: String = "",
+        *,
+        allow_unregistered: Bool,
+    ) raises UsdError:
+        """Apply an API schema that may be unknown to the SDK.
+
+        With `allow_unregistered` an unknown name is authored as given, for
+        example `PhysxRigidBodyAPI` without its plugin. It defines no properties
+        and gets no validation, so that a misspelling stays unnoticed.
+        Registered schemas are always validated.
+        """
+        self._apply_schema(path^, schema^, instance^, allow_unregistered)
 
     def _information(
         self,
@@ -415,6 +457,7 @@ struct Stage(Movable):
         )
 
     def stage_info(self) raises UsdError -> StageInfo:
+        """Composed time range and rates."""
         var v = List[Float64](length=5, fill=0)
         _check(
             Int64(
@@ -432,6 +475,7 @@ struct Stage(Movable):
         time_codes_per_second: Float64 = 24,
         frames_per_second: Float64 = 24,
     ) raises UsdError:
+        """Author the time range and rates on the stage."""
         _check(
             Int64(
                 external_call["usdm_time_range", c_int](
@@ -445,6 +489,7 @@ struct Stage(Movable):
         )
 
     def prim_info(self, path: String) raises UsdError -> PrimInfo:
+        """Type, activation, payload and instancing state of a prim."""
         var p = _c_bytes(path)
         var f = List[Int32](length=7, fill=0)
         _check(
@@ -468,6 +513,7 @@ struct Stage(Movable):
         )
 
     def prototype_paths(self) raises UsdError -> List[String]:
+        """Prototype paths, which are valid only until the stage recomposes."""
         return self._information(2)
 
     def instance_paths(self) raises UsdError -> List[String]:
@@ -479,17 +525,25 @@ struct Stage(Movable):
         return self._information(14)
 
     def layer_identifiers(self) raises UsdError -> List[String]:
+        """Session, root and sublayers from strongest to weakest.
+
+        Layers behind references and payloads are not included; use
+        `dependencies`.
+        """
         return self._information(3)
 
     def loadable_paths(self) raises UsdError -> List[String]:
+        """Prims with payloads, loaded or not."""
         return self._information(0)
 
     def loaded_paths(self) raises UsdError -> List[String]:
+        """Prims whose payload is loaded."""
         return self._information(1)
 
     def set_payload_loaded(
         mut self, path: String, loaded: Bool
     ) raises UsdError:
+        """Load a prim's payload with its descendants, or unload it."""
         var p = _c_bytes(path)
         _check(
             Int64(
@@ -502,6 +556,7 @@ struct Stage(Movable):
     def add_payload(
         mut self, path: String, asset: String, prim_path: String = ""
     ) raises UsdError:
+        """Add a payload; an empty `prim_path` selects the default prim."""
         var p = _c_bytes(path)
         var a = _c_bytes(asset)
         var t = _c_bytes(prim_path)
@@ -514,6 +569,7 @@ struct Stage(Movable):
         )
 
     def set_instanceable(mut self, path: String, enabled: Bool) raises UsdError:
+        """Allow the SDK to share the composition of equal prims."""
         var p = _c_bytes(path)
         _check(
             Int64(
@@ -524,16 +580,19 @@ struct Stage(Movable):
         )
 
     def variant_sets(self, path: String) raises UsdError -> List[String]:
+        """Names of the composed variant sets."""
         return self._information(4, path)
 
     def variant_names(
         self, path: String, set_name: String
     ) raises UsdError -> List[String]:
+        """Names of the variants in one set."""
         return self._information(5, path, set_name)
 
     def variant_selection(
         self, path: String, set_name: String
     ) raises UsdError -> String:
+        """Composed selection, or an empty string."""
         var value = self._information(6, path, set_name)
         return value[0]
 
@@ -545,17 +604,20 @@ struct Stage(Movable):
     def connections(
         self, path: String, name: String
     ) raises UsdError -> List[String]:
+        """Composed connection sources of an attribute."""
         return self._information(11, path, name)
 
     def attribute_type(
         self, path: String, name: String
     ) raises UsdError -> String:
+        """USD type name of an attribute, for example `float3[]`."""
         var result = self._information(8, path, name)
         return result[0]
 
     def time_samples(
         self, path: String, name: String
     ) raises UsdError -> List[Float64]:
+        """Authored sample times; empty for a constant value."""
         var p = _c_bytes(path)
         var n = _c_bytes(name)
         var handle = external_call["usdm_time_samples", UInt64](
@@ -583,6 +645,7 @@ struct Stage(Movable):
         time: TimeCode = .default,
         index: Int = 0,
     ) raises UsdError -> AssetPathData:
+        """Read an asset path attribute; `index` selects an array element."""
         _validate_time(time)
         var p = _c_bytes(path)
         var n = _c_bytes(name)
@@ -601,6 +664,7 @@ struct Stage(Movable):
     def primvar_info(
         self, path: String, name: String
     ) raises UsdError -> PrimvarInfo:
+        """Read how a primvar maps to geometry; `name` includes `primvars:`."""
         var p = _c_bytes(path)
         var n = _c_bytes(name)
         var v = List[Int64](length=2, fill=0)
@@ -623,6 +687,7 @@ struct Stage(Movable):
         return PrimvarInfo(interpolation^, Int(v[0]), Int(v[1]))
 
     def normals_interpolation(self, path: String) raises UsdError -> String:
+        """Interpolation of a mesh's `normals` attribute."""
         var p = _c_bytes(path)
         var n = _c_bytes("")
         return _take_text(
@@ -645,6 +710,7 @@ struct Stage(Movable):
         attribute: String = "",
         dictionary: String = "",
     ) raises UsdError -> List[String]:
+        """Keys of dictionary metadata; `dictionary` selects a nested one."""
         return self._information(10, path, attribute, key, dictionary)
 
     def read_metadata(
@@ -675,6 +741,7 @@ struct Stage(Movable):
         return _nonempty_lines(self._text(0))
 
     def prim_type(self, var path: String) raises UsdError -> String:
+        """Schema type name, or an empty string for an untyped prim."""
         return self._text(1, path)
 
     def applied_schemas(self, var path: String) raises UsdError -> List[String]:
@@ -689,6 +756,11 @@ struct Stage(Movable):
     def has_schema(
         self, var path: String, name: String
     ) raises UsdError -> Bool:
+        """Whether this API schema is applied to the prim itself.
+
+        Multiple-apply schemas need their instance, as in
+        `PhysicsDriveAPI:angular`.
+        """
         var schemas = self.applied_schemas(path)
         for schema in schemas:
             if schema == name:
@@ -698,6 +770,7 @@ struct Stage(Movable):
     def relationship_names(
         self, var path: String
     ) raises UsdError -> List[String]:
+        """All relationship names of a prim."""
         return _nonempty_lines(self._text(6, path))
 
     def relationship_targets(
@@ -718,6 +791,7 @@ struct Stage(Movable):
         return self._text(9, path, schema)
 
     def is_instance(self, var path: String) raises UsdError -> Bool:
+        """Whether the prim is an instance that shares a prototype."""
         var _path_utf8 = _c_bytes(path)
         var status = external_call["usdm_prim_instance", c_int](
             self._handle, _path_utf8.unsafe_ptr()
@@ -728,6 +802,7 @@ struct Stage(Movable):
     def has_attribute(
         self, var path: String, var name: String
     ) raises UsdError -> Bool:
+        """Whether the attribute exists, also without a value."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         var status = external_call["usdm_attr_state", c_int](
@@ -742,6 +817,7 @@ struct Stage(Movable):
     def has_authored_value(
         self, var path: String, var name: String
     ) raises UsdError -> Bool:
+        """Whether a layer authors a value; schema fallbacks return False."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         var status = external_call["usdm_attr_state", c_int](
@@ -754,6 +830,7 @@ struct Stage(Movable):
         return Bool(status)
 
     def kilograms_per_unit(self) raises UsdError -> Float64:
+        """Mass unit in kilograms; 1 if unauthored."""
         var value = List[Float64](length=1, fill=0)
         _check(
             Int64(
@@ -795,23 +872,30 @@ struct Stage(Movable):
     def read_vector3(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> Vector3:
+        """Read a float or double vector with three components."""
         var v = self._components(path, name, 0, 3, time)
         return Vector3(v[0], v[1], v[2])
 
     def read_quaternion(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> Quaternion:
+        """Read a float or double quaternion."""
         var q = self._components(path, name, 1, 4, time)
         return Quaternion(q[0], q[1], q[2], q[3])
 
     def read_matrix4(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> List[Float64]:
+        """Read a `matrix4d` as 16 row-major values."""
         return self._components(path, name, 2, 16, time)
 
     def transform(
         self, var path: String, time: TimeCode = .default
     ) raises UsdError -> TransformData:
+        """World position, rotation and scale.
+
+        Shear, reflection and zero scale raise; use `world_transform` for those.
+        """
         var _path_utf8 = _c_bytes(path)
         _validate_time(time)
         var v = List[Float64](length=10, fill=0)
@@ -865,11 +949,13 @@ struct Stage(Movable):
     def read_float_array(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> List[Float64]:
+        """Read a float or double array."""
         return self._numeric_array(path, name, 0, time)
 
     def read_int_array(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> List[Int32]:
+        """Read an `int[]` array."""
         var values = self._numeric_array(path, name, 1, time)
         var result = List[Int32](capacity=len(values))
         for value in values:
@@ -879,6 +965,7 @@ struct Stage(Movable):
     def read_vector3_array(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> List[Vector3]:
+        """Read an array of float or double vectors with three components."""
         var values = self._numeric_array(path, name, 2, time)
         var result = List[Vector3](capacity=len(values) // 3)
         for i in range(len(values) // 3):
@@ -898,9 +985,11 @@ struct Stage(Movable):
         return self._text(3, path, name, time)
 
     def up_axis(self) raises UsdError -> String:
+        """Composed up axis: `Y` or `Z`."""
         return self._text(4)
 
     def meters_per_unit(self) raises UsdError -> Float64:
+        """Length unit in meters; 0.01 if unauthored."""
         var value = List[Float64](length=1, fill=0)
         _check(
             Int64(
@@ -948,6 +1037,7 @@ struct Stage(Movable):
     def read_bool(
         self, var path: String, var name: String, time: TimeCode = .default
     ) raises UsdError -> Bool:
+        """Read a `bool` attribute."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         _validate_time(time)
@@ -1000,6 +1090,7 @@ struct Stage(Movable):
         value: Bool,
         time: TimeCode = .default,
     ) raises UsdError:
+        """Author a bool; create a custom attribute if missing."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         _validate_time(time)
@@ -1023,6 +1114,7 @@ struct Stage(Movable):
         var value: String,
         time: TimeCode = .default,
     ) raises UsdError:
+        """Author a string or token; create a custom string if missing."""
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         var _value_utf8 = _c_bytes(value)
@@ -1259,12 +1351,15 @@ struct MeshSnapshot(Movable):
         return self._indices
 
     def point_count(self) raises UsdError -> Int:
+        """Number of points, not of components."""
         return self._size(0) // 3
 
     def face_count(self) raises UsdError -> Int:
+        """Number of polygons."""
         return self._size(1)
 
     def points(self) raises UsdError -> ImmSpan[Float32, origin_of(self)]:
+        """Borrow packed local XYZ points."""
         var count = self._size(0)
         var address = self._points_address
         var pointer = Pointer[Float32, origin_of(self)](
@@ -1275,6 +1370,7 @@ struct MeshSnapshot(Movable):
     def face_vertex_counts(
         self,
     ) raises UsdError -> ImmSpan[Int32, origin_of(self)]:
+        """Borrow the vertex count per polygon."""
         var count = self._size(1)
         var address = self._counts_address
         var pointer = Pointer[Int32, origin_of(self)](
@@ -1285,6 +1381,7 @@ struct MeshSnapshot(Movable):
     def face_vertex_indices(
         self,
     ) raises UsdError -> ImmSpan[Int32, origin_of(self)]:
+        """Borrow the point indices of all polygons."""
         var count = self._size(2)
         var address = self._indices_address
         var pointer = Pointer[Int32, origin_of(self)](
@@ -1315,6 +1412,7 @@ struct MeshSnapshot(Movable):
         )
 
     def materialize(self) raises UsdError -> MeshData:
+        """Copy points and topology into independent, mutable lists."""
         var points = List[Float32](length=self._size(0), fill=0)
         var counts = List[Int32](length=self._size(1), fill=0)
         var indices = List[Int32](length=self._size(2), fill=0)

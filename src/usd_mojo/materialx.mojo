@@ -97,18 +97,24 @@ struct MaterialXDocument(Movable):
         return self._query(0)
 
     def renderables(self) raises UsdError -> List[String]:
+        """Name paths of the renderable outputs and materials."""
         return self._query(1)
 
     def content(self) raises UsdError -> String:
+        """Serialize the document as XML."""
         var result = self._query(2)
         return result[0]
 
     def nodes(self) raises UsdError -> List[String]:
+        """Name paths of all nodes, including those in node graphs."""
         return self._query(3)
 
     def set_input(
         mut self, node: String, name: String, type_name: String, value: String
     ) raises UsdError:
+        """Set a node input from MaterialX value text, for example `0.1, 0.2,
+        0.3`.
+        """
         var n = _c_bytes(node)
         var k = _c_bytes(name)
         var t = _c_bytes(type_name)
@@ -126,6 +132,7 @@ struct MaterialXDocument(Movable):
         )
 
     def save(self, filename: String) raises UsdError:
+        """Write the document as XML to this file."""
         var f = _c_bytes(filename)
         _mx_check(
             Int64(external_call["usdm_mx_save", c_int](self._handle, f.unsafe_ptr()))
@@ -134,6 +141,7 @@ struct MaterialXDocument(Movable):
     def shader(
         self, element: String, *, target: String = "msl"
     ) raises UsdError -> MaterialXShader:
+        """Generate a shader for a renderable; `target` is `msl` or `glsl`."""
         return MaterialXShader(self, element, target=target)
 
 
@@ -166,6 +174,7 @@ struct MaterialXShader(Movable):
             external_call["usdm_mx_shader_close", NoneType](self._handle)
 
     def source(self, stage: String = "pixel") raises UsdError -> String:
+        """Generated source; `stage` is `vertex` or `pixel`."""
         var s = _c_bytes(stage)
         var values = _mx_strings(
             external_call["usdm_mx_shader_source", UInt64](self._handle, s.unsafe_ptr())
@@ -173,6 +182,7 @@ struct MaterialXShader(Movable):
         return values[0]
 
     def render(self, width: Int, height: Int) raises UsdError -> MaterialXImage:
+        """Render in texture space with Metal on the main thread."""
         return MaterialXImage(self, width, height)
 
 
@@ -238,6 +248,7 @@ struct MaterialXImage(Movable):
             external_call["usdm_mx_image_close", NoneType](self._handle)
 
     def pixels(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Borrow the packed RGBA components."""
         return ImmSpan(
             unsafe_ptr=Pointer[Float32, origin_of(self)](
                 unsafe_from_address=Int(self._address)

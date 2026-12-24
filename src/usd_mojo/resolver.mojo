@@ -7,6 +7,8 @@ from ._bridge import _c_bytes, _StringsOwner, _error
 
 
 struct ResolverContext(Movable):
+    """Own an asset resolver context for opening stages and resolving paths."""
+
     var _handle: UInt64
 
     def __init__(out self, paths: List[String]) raises UsdError:

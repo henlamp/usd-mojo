@@ -19,6 +19,13 @@ from ._bridge import (
 
 @fieldwise_init
 struct ChangeSet(Copyable):
+    """Changes since the last poll.
+
+    `resynced` paths changed their structure including descendants, `changed`
+    paths only their data. With `all_dirty` both lists are empty and everything
+    must be refreshed.
+    """
+
     var generation: UInt64
     var all_dirty: Bool
     var resynced: List[String]
@@ -124,15 +131,20 @@ struct SceneSnapshot(Movable):
         )
 
     def paths(self) raises UsdError -> List[String]:
+        """Prim paths in traversal order, aligned with `types` and `transforms`.
+        """
         return self._paths(0)
 
     def types(self) raises UsdError -> List[String]:
+        """Prim type name per path."""
         return self._paths(1)
 
     def prototypes(self) raises UsdError -> List[String]:
+        """Prototype path per prim, or an empty string if it is no instance."""
         return self._paths(2)
 
     def transforms(self) -> ImmSpan[Float64, origin_of(self)]:
+        """Borrow 16 row-major world matrix values per path."""
         return ImmSpan(
             unsafe_ptr=Pointer[Float64, origin_of(self)](
                 unsafe_from_address=Int(self._address)
@@ -143,6 +155,7 @@ struct SceneSnapshot(Movable):
     def value(
         self, path: String, name: String, time: TimeCode = .default
     ) raises UsdError -> Value:
+        """Read an attribute from the frozen scene."""
         _validate_time(time)
         var p = _c_bytes(path)
         var n = _c_bytes(name)
@@ -157,6 +170,7 @@ struct SceneSnapshot(Movable):
         )
 
     def export(self, filename: String) raises UsdError:
+        """Write the frozen, flattened scene to a file."""
         var p = _c_bytes(filename)
         _check(
             Int64(

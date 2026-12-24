@@ -307,7 +307,7 @@ USDM_API int32_t usdm_value_write(uint64_t h, const char *path, const char *name
                 require(a.GetTypeName() == t,
                         "Existing attribute has a different USD type");
             else
-                a = p.CreateAttribute(attr_name(name), t, true);
+                a = p.CreateAttribute(attr_name(name), t, custom_name(attr_name(name)));
             require(a.Set(value, time_code(time, default_time)),
                     "Cannot author USD value");
             return int32_t(0);
@@ -460,7 +460,7 @@ USDM_API int32_t usdm_relationship(uint64_t h, const char *path, const char *nam
     return protect(
         [&]() {
             auto p = prim(h, path);
-            auto rel = p.CreateRelationship(attr_name(name), true);
+            auto rel = p.CreateRelationship(attr_name(name), custom_name(attr_name(name)));
             if (clear)
                 require(rel.SetTargets({}), "Cannot clear targets");
             else {
@@ -481,12 +481,24 @@ USDM_API int64_t usdm_value_text_size(uint64_t h, int64_t index) noexcept {
 }
 
 USDM_API int32_t usdm_apply_schema(uint64_t h, const char *path, const char *schema,
-                                   const char *instance) noexcept {
+                                   const char *instance, int32_t allow_unregistered) noexcept {
     return protect(
         [&]() {
             auto p = prim(h, path);
             require(schema && *schema, "Invalid schema name");
             instance = instance ? instance : "";
+            if (!UsdSchemaRegistry::FindSchemaInfo(TfToken(schema))) {
+                require(allow_unregistered,
+                        std::string("Schema is not registered: ") + schema +
+                            "; check the name or allow unregistered schemas",
+                        ErrorKind::NotFound);
+                require(TfIsValidIdentifier(schema) &&
+                            (!*instance || SdfPath::IsValidNamespacedIdentifier(instance)),
+                        "Invalid schema or instance name");
+                auto name = std::string(schema) + (*instance ? ":" : "") + instance;
+                require(p.AddAppliedSchema(TfToken(name)), "Cannot apply schema");
+                return int32_t(0);
+            }
             std::string why;
             bool can = *instance
                            ? p.CanApplyAPI(TfToken(schema), TfToken(instance), &why)

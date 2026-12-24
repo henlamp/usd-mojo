@@ -30,6 +30,7 @@ def _image_error() -> UsdError:
 
 
 def renderer_plugins() raises UsdError -> List[String]:
+    """Identifiers of the available Hydra renderers."""
     var probe = Array[UInt8, 1]()
     var size = external_call["usdm_image_plugins", Int64](
         probe.unsafe_ptr(), Int64(0)
@@ -625,6 +626,8 @@ struct RenderSession(Movable):
 
 @fieldwise_init
 struct CameraFrame(Copyable):
+    """Calibration and convergence of one camera in an RGB-D batch."""
+
     var calibration: RenderCalibration
     var converged: Bool
 
@@ -706,6 +709,7 @@ struct RenderImage(Movable):
             external_call["usdm_image_close", NoneType](self._handle)
 
     def pixels(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Borrow the packed RGBA components."""
         return ImmSpan(
             unsafe_ptr=Pointer[Float32, origin_of(self)](
                 unsafe_from_address=Int(self._address)

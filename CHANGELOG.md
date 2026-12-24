@@ -11,7 +11,17 @@
   an uninitialized value.
 - `layer_dependencies` lists what one layer file refers to without opening a stage.
 - `RuntimeSceneCache` refreshes return immediately if nothing changed.
+- `Value.as_bool`, `as_int`, `as_float` and `as_string` return one element and
+  raise `type_mismatch` for any other type.
+- `apply_schema(..., allow_unregistered=True)` authors schemas without a registered
+  definition. Without it, an unknown name now raises `not_found` instead of
+  `invalid_argument`.
+- Every public type and function is documented; `docs/REFERENCE.md` lists them all.
+- `examples/robot_scene.mojo` authors a robot with physics and reads it back.
 - `Stage.set_float` accepts infinity, so that open joint limits can be written back.
+
+New properties in namespaces that USD defines, such as `xformOp:`, `primvars:` and
+`material:binding`, are no longer marked `custom`, like those from the SDK.
 
 Changed results, so that the typed readers agree with the SDK parser:
 

@@ -16,24 +16,39 @@ from ._bridge import (
 
 @fieldwise_init
 struct LoadRule(Copyable):
+    """Payload rule for a path.
+
+    `mode` is `all` (with descendants), `only` (without them) or `none`.
+    """
+
     var path: String
     var mode: String
 
 
 @fieldwise_init
 struct PrimArc(Copyable):
+    """One layer that contributes to a prim.
+
+    `kind` is the SDK arc type name; `source_path` is the prim's path there.
+    """
+
     var kind: String
     var layer_identifier: String
     var source_path: String
 
 
 def population_mask(stage: Stage) raises UsdError -> List[String]:
+    """Paths that the stage is limited to; `/` means the whole scene."""
     return _take_strings(
         external_call["usdm_stage_mask", UInt64](stage._handle)
     )
 
 
 def set_population_mask(mut stage: Stage, paths: List[String]) raises UsdError:
+    """Limit the stage to these paths and recompose it.
+
+    Ancestors stay available; an empty list hides everything.
+    """
     var data = _StringsOwner(paths)
     _check(
         Int64(
@@ -56,6 +71,7 @@ def expand_population_mask(mut stage: Stage) raises UsdError:
 
 
 def load_rules(stage: Stage) raises UsdError -> List[LoadRule]:
+    """Current payload rules of the stage; an empty list loads everything."""
     var fields = _take_strings(
         external_call["usdm_load_rules", UInt64](stage._handle)
     )
@@ -68,6 +84,7 @@ def load_rules(stage: Stage) raises UsdError -> List[LoadRule]:
 
 
 def set_load_rules(mut stage: Stage, rules: List[LoadRule]) raises UsdError:
+    """Replace all payload rules and recompose; duplicate paths are rejected."""
     var paths = List[String](capacity=len(rules))
     var modes = List[String](capacity=len(rules))
     for rule in rules:
@@ -87,6 +104,7 @@ def set_load_rules(mut stage: Stage, rules: List[LoadRule]) raises UsdError:
 def mute_layer(
     mut stage: Stage, identifier: String, *, muted: Bool = True
 ) raises UsdError:
+    """Ignore a layer on this stage, or restore it with `muted=False`."""
     var name = _c_bytes(identifier)
     _check(
         Int64(
@@ -98,6 +116,7 @@ def mute_layer(
 
 
 def muted_layers(stage: Stage) raises UsdError -> List[String]:
+    """Identifiers of the layers that this stage ignores."""
     return _take_strings(
         external_call["usdm_muted_layers", UInt64](stage._handle)
     )
@@ -106,6 +125,8 @@ def muted_layers(stage: Stage) raises UsdError -> List[String]:
 def composition_arcs(
     stage: Stage, path: String
 ) raises UsdError -> List[PrimArc]:
+    """List contributing layers from strongest to weakest, one entry per layer.
+    """
     var p = _c_bytes(path)
     var fields = _take_strings(
         external_call["usdm_prim_arcs", UInt64](stage._handle, p.unsafe_ptr())
@@ -135,18 +156,21 @@ def set_reference_opinions(mut layer: Layer, path: String, arcs: List[Compositio
 
 
 def set_payload_opinions(mut layer: Layer, path: String, arcs: List[CompositionArc], *, operation: String = "explicit") raises UsdError:
+    """Replace this layer's payload list opinion for the prim."""
     var data = Metadata(arcs, payloads=True, operation=operation)
     layer.override_prim(path)
     set_layer_field(layer, "payload", data, path=path)
 
 
 def set_inherit_opinions(mut layer: Layer, path: String, paths: List[String], *, operation: String = "explicit") raises UsdError:
+    """Replace this layer's inherit list opinion for the prim."""
     var data = Metadata(paths, kind="path", operation=operation)
     layer.override_prim(path)
     set_layer_field(layer, "inheritPaths", data, path=path)
 
 
 def set_specialize_opinions(mut layer: Layer, path: String, paths: List[String], *, operation: String = "explicit") raises UsdError:
+    """Replace this layer's specialize list opinion for the prim."""
     var data = Metadata(paths, kind="path", operation=operation)
     layer.override_prim(path)
     set_layer_field(layer, "specializes", data, path=path)

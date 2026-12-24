@@ -17,6 +17,8 @@ from ._bridge import (
 
 @fieldwise_init
 struct AttributeEdit(Copyable):
+    """One attribute value for `set_values`."""
+
     var path: String
     var name: String
     var value: Value
@@ -100,10 +102,16 @@ def override_prim(mut stage: Stage, path: String) raises UsdError:
 
 
 def create_class_prim(mut stage: Stage, path: String) raises UsdError:
+    """Author an abstract `class` prim for inherits; default traversal skips it.
+    """
     _specifier(stage, path, 1)
 
 
 def set_active(mut stage: Stage, path: String, active: Bool) raises UsdError:
+    """Author activation.
+
+    Traversal skips an inactive prim, and its descendants are not composed.
+    """
     var p = _c_bytes(path)
     _check(
         Int64(
@@ -123,6 +131,9 @@ def create_attribute(
     custom: Bool = True,
     uniform: Bool = False,
 ) raises UsdError:
+    """Declare an attribute without a value; an existing one must have this
+    type.
+    """
     var p = _c_bytes(path)
     var n = _c_bytes(name)
     var t = _c_bytes(type_name)
@@ -171,6 +182,9 @@ def clear_attribute_values(
 def clear_value_at(
     mut stage: Stage, path: String, name: String, time: TimeCode = .default
 ) raises UsdError:
+    """Remove the edit target's opinion at this time; weaker opinions show
+    again.
+    """
     _attribute_edit(stage, path, name, 1, time)
 
 
@@ -184,6 +198,10 @@ def block_attribute(
 def block_value_at(
     mut stage: Stage, path: String, name: String, time: TimeCode
 ) raises UsdError:
+    """Author an explicit absence of a value from this time code on.
+
+    The block holds until the next time sample; weaker opinions stay hidden.
+    """
     _attribute_edit(stage, path, name, 3, time)
 
 
@@ -240,6 +258,8 @@ def clear_connection_opinions(
 def set_relationship_targets(
     mut stage: Stage, path: String, name: String, targets: List[String]
 ) raises UsdError:
+    """Replace all targets with an explicit list; an empty list is authored too.
+    """
     _property_paths(stage, path, name, targets, 2)
 
 

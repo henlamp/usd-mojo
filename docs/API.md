@@ -1,4 +1,6 @@
-# API reference
+# API guide
+
+The [reference](REFERENCE.md) lists every type and function with its signature.
 
 `Stage` is a move-only SDK owner; public throwing operations raise `UsdError`.
 Returned lists, values and information snapshots own their storage and outlive the stage.
@@ -31,7 +33,19 @@ SDK identities. An unloaded payload can omit descendants and affect traversal.
 `applied_schemas`, `has_schema` and `closest_schema` include authored `apiSchemas`
 names without a registered schema, such as PhysX or Newton schemas whose plugin is
 not installed. These names follow the registered ones and carry no property
-definitions; `schema_types` lists what is registered.
+definitions; `schema_types` lists what is registered. `apply_schema` rejects such
+a name with `not_found`, because it may be misspelled. Pass
+`allow_unregistered=True` to author it anyway.
+
+`read_value`, metadata and snapshots return a `Value`. For one element use
+`as_bool`, `as_int`, `as_float` or `as_string`; a different type raises
+`type_mismatch` instead of being converted. Vectors, matrices and arrays stay in
+`numbers`, `integers`, `unsigned_integers` (also for `bool[]`) and `texts`:
+
+```mojo
+var enabled = stage.read_value("/World/Box", "physics:rigidBodyEnabled").as_bool()
+var points = stage.read_value("/World/Mesh", "points").numbers.copy()
+```
 
 `asset_path` resolves in the composed attribute's layer context. Empty evaluated
 or resolved strings are preserved: they do not mean the authored string was empty.
@@ -135,7 +149,23 @@ USDZ is read as a package. Editing through a stronger saved overlay and repackag
 to a new USDZ preserves the original archive; in-place ZIP editing is not exposed.
 Packaging retains empty asset-array slots, including metadata and time samples.
 
-### Physics inventory
+### Physics
+
+Four ways to read physics differ in what they return:
+
+| Use | For |
+| --- | --- |
+| `PhysicsSnapshot`, `ArticulationSnapshot` | Building a simulation. The SDK parser resolves bodies, frames, scales, limits and materials in one pass; add `check_issues=True` for foreign files. Default time only. |
+| `read_joint`, `read_body`, `read_collision`, ... | Inspecting or editing single prims. Returns what is authored, at any time code. |
+| `SchemaSnapshot`, `SchemaBatch` | Properties that no typed reader covers, such as plugin schemas. Fallbacks included, nothing interpreted. |
+| `physics_inventory` | Finding out what a scene contains, without its values. |
+
+`examples/robot_scene.mojo` authors a small robot with joints, drives and materials
+and reads it back.
+
+Do not mix parsed and authored frames: the parser scales local joint positions by
+the body scale and moves a frame to the rigid body if the joint targets a prim
+below it. The typed readers keep both as authored.
 
 `physics_inventory(stage, include_instance_proxies=False)` returns one composed
 working-set traversal of physics scenes, bodies, colliders, articulation roots

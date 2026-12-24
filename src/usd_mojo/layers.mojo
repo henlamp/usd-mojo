@@ -17,11 +17,19 @@ from ._bridge import (
 
 @fieldwise_init
 struct LayerOffset(ImplicitlyCopyable):
+    """Time mapping of a sublayer: outer time = inner time * scale + offset."""
+
     var offset: Float64
     var scale: Float64
 
 
 struct Layer(Movable):
+    """Handle to one SDK layer, independent of stages.
+
+    The SDK shares a layer between all users of its file; edits show at once in
+    every open stage. `create=True` creates a new file.
+    """
+
     var _handle: UInt64
 
     def __init__(
@@ -59,6 +67,9 @@ struct Layer(Movable):
 
     @staticmethod
     def anonymous(tag: String = "scratch.usda") raises UsdError -> Self:
+        """Create an in-memory layer; the tag's extension selects the file
+        format.
+        """
         return Self(tag, anonymous=True)
 
     def _text(self, kind: Int) raises UsdError -> String:
@@ -67,15 +78,19 @@ struct Layer(Movable):
         )
 
     def identifier(self) raises UsdError -> String:
+        """SDK identifier, for example for `mute_layer`."""
         return self._text(0)
 
     def real_path(self) raises UsdError -> String:
+        """Resolved file path; empty for an anonymous layer."""
         return self._text(1)
 
     def content(self) raises UsdError -> String:
+        """Serialize this layer alone as USDA text."""
         return self._text(2)
 
     def dirty(self) raises UsdError -> Bool:
+        """Whether the layer has unsaved edits."""
         var result = external_call["usdm_layer_flag", c_int](
             self._handle, c_int(0)
         )
@@ -83,6 +98,7 @@ struct Layer(Movable):
         return result != 0
 
     def is_anonymous(self) raises UsdError -> Bool:
+        """Whether the layer exists only in memory."""
         var result = external_call["usdm_layer_flag", c_int](
             self._handle, c_int(1)
         )
@@ -100,9 +116,11 @@ struct Layer(Movable):
         )
 
     def save(mut self) raises UsdError:
+        """Save to the layer's own file; anonymous layers need `export`."""
         self._write(0, "")
 
     def export(self, var filename: String) raises UsdError:
+        """Write a copy without flattening; this layer keeps its identity."""
         var data = _c_bytes(filename)
         _check(
             Int64(
@@ -117,11 +135,13 @@ struct Layer(Movable):
         self._write(2, text)
 
     def sublayers(self) raises UsdError -> List[String]:
+        """Authored sublayer paths from strongest to weakest."""
         return _take_strings(
             external_call["usdm_layer_sublayers", UInt64](self._handle)
         )
 
     def set_sublayers(mut self, paths: List[String]) raises UsdError:
+        """Replace the sublayer list, strongest first."""
         var values = _StringsOwner(paths)
         _check(
             Int64(
@@ -132,6 +152,9 @@ struct Layer(Movable):
         )
 
     def field_names(self, path: String = "/") raises UsdError -> List[String]:
+        """Names of the authored fields at a prim or property path; `/` is the
+        layer.
+        """
         var data = _c_bytes(path)
         return _take_strings(
             external_call["usdm_layer_field_names", UInt64](
@@ -140,6 +163,7 @@ struct Layer(Movable):
         )
 
     def sublayer_offsets(self) raises UsdError -> List[LayerOffset]:
+        """Time mapping per sublayer, in the order of `sublayers`."""
         var values = _take_value(
             external_call["usdm_layer_offsets", UInt64](self._handle)
         )
@@ -153,6 +177,7 @@ struct Layer(Movable):
     def set_sublayer_offset(
         mut self, index: Int, offset: Float64, scale: Float64 = 1
     ) raises UsdError:
+        """Author the time mapping of the sublayer at this index."""
         _check(
             Int64(
                 external_call["usdm_layer_offset_set", c_int](
@@ -173,6 +198,7 @@ struct Layer(Movable):
         self._remove_variant(path, set_name, variant)
 
     def remove_variant_set(mut self, path: String, set_name: String) raises UsdError:
+        """Remove this layer's variant set with all its variants."""
         self._remove_variant(path, set_name, "")
 
     def _remove_variant(mut self, path: String, set_name: String, variant: String) raises UsdError:
@@ -184,10 +210,13 @@ struct Layer(Movable):
 
 @fieldwise_init
 struct NamespaceCheck(Copyable):
+    """Result of a namespace preflight."""
+
     var errors: List[String]
     var warnings: List[String]
 
     def can_apply(self) -> Bool:
+        """Whether there are no errors; warnings do not prevent the edit."""
         return len(self.errors) == 0
 
 
@@ -217,6 +246,7 @@ struct NamespaceEditor(Movable):
             external_call["usdm_namespace_close", NoneType](self._handle)
 
     def add_dependent_stage(mut self, stage: Stage) raises UsdError:
+        """Also update paths in this stage that target the edited objects."""
         _check(
             Int64(
                 external_call["usdm_namespace_dependent", c_int](
@@ -244,20 +274,25 @@ struct NamespaceEditor(Movable):
     def move_prim(
         mut self, source: String, destination: String
     ) raises UsdError:
+        """Queue a move or rename to an absolute path; `apply` performs it."""
         self._queue(source, destination, False)
 
     def delete_prim(mut self, path: String) raises UsdError:
+        """Queue a deletion with all descendants; `apply` performs it."""
         self._queue(path, "", False)
 
     def move_property(
         mut self, source: String, destination: String
     ) raises UsdError:
+        """Queue a move or rename of a property path, for example `/A.size`."""
         self._queue(source, destination, True)
 
     def delete_property(mut self, path: String) raises UsdError:
+        """Queue the deletion of a property path, for example `/A.size`."""
         self._queue(path, "", True)
 
     def check(self) raises UsdError -> NamespaceCheck:
+        """Preflight the queued edits without changing anything."""
         var fields = _take_strings(
             external_call["usdm_namespace_check", UInt64](self._handle)
         )
@@ -273,6 +308,9 @@ struct NamespaceEditor(Movable):
         return NamespaceCheck(errors^, warnings^)
 
     def apply(mut self) raises UsdError:
+        """Apply the queued edits; errors of the preflight raise before any
+        change.
+        """
         _check(
             Int64(external_call["usdm_namespace_apply", c_int](self._handle))
         )
@@ -310,6 +348,7 @@ struct EditTarget(Movable):
             external_call["usdm_target_close", NoneType](self._handle)
 
     def apply(self, mut stage: Stage) raises UsdError:
+        """Direct further edits of this stage to the retained target."""
         _check(
             Int64(
                 external_call["usdm_target_set", c_int](
@@ -319,6 +358,8 @@ struct EditTarget(Movable):
         )
 
     def map_to_spec_path(self, var path: String) raises UsdError -> String:
+        """Path in the target layer that a composed scene path is authored to.
+        """
         var data = _c_bytes(path)
         return _take_text(
             external_call["usdm_target_map", UInt64](
@@ -342,6 +383,8 @@ def save_layers(mut stage: Stage, *, session: Bool = False) raises UsdError:
 def rename_prim(
     mut stage: Stage, var path: String, var destination: String
 ) raises UsdError:
+    """Move or rename a prim to an absolute path; paths that target it follow.
+    """
     if destination.byte_length() == 0:
         raise UsdError(.invalid_argument, "Use remove_prim to delete a prim")
     var source = _c_bytes(path)
@@ -356,6 +399,7 @@ def rename_prim(
 
 
 def remove_prim(mut stage: Stage, var path: String) raises UsdError:
+    """Delete a prim with its descendants and the relationship targets to it."""
     var source = _c_bytes(path)
     var empty = _c_bytes("")
     _check(
@@ -382,10 +426,12 @@ def _add_arc(
 
 
 def add_inherit(mut stage: Stage, path: String, target: String) raises UsdError:
+    """Add an inherit arc to a class or prim path at the current edit target."""
     _add_arc(stage, path, target, 0)
 
 
 def add_specialize(
     mut stage: Stage, path: String, target: String
 ) raises UsdError:
+    """Add a specialize arc, which stays weaker than all other arcs."""
     _add_arc(stage, path, target, 1)

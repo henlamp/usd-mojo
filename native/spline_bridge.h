@@ -243,7 +243,7 @@ USDM_API int32_t usdm_spline_author(uint64_t h, uint64_t spline, const char *pat
             require(!a || a.GetTypeName() == t, "Spline and attribute types differ",
                     ErrorKind::TypeMismatch);
             if (!a)
-                a = p.CreateAttribute(n, t, true);
+                a = p.CreateAttribute(n, t, custom_name(n));
             require(a.SetSpline(s.value), "Cannot author spline");
             return int32_t(0);
         },

@@ -85,7 +85,7 @@ USDM_API int32_t usdm_property_paths_set(uint64_t h, const char *path, const cha
             auto p = prim(h, path);
             auto n = attr_name(name);
             auto rel = p.GetRelationship(n);
-            if (!rel) rel = p.CreateRelationship(n, true);
+            if (!rel) rel = p.CreateRelationship(n, custom_name(n));
             require(rel.SetTargets(values), "Cannot set relationship targets");
         } else {
             auto a = attribute(h, path, name);
@@ -107,6 +107,7 @@ USDM_API int32_t usdm_batch_append(uint64_t h, const char *path, const char *nam
         edit.scene_path = prim_path(path);
         require(edit.scene_path != SdfPath::AbsoluteRootPath(), "Cannot author attribute on pseudo-root");
         edit.name = attr_name(name);
+        edit.custom = custom_name(edit.name);
         edit.time = time_code(t, d);
         const auto &input = value_owner(value);
         edit.value = encode(input);

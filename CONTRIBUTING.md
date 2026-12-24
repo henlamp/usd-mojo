@@ -17,7 +17,9 @@ acceptance, external assets and rendering checks.
 
 Release acceptance requires native macOS ARM64 and Linux x86-64, the external
 corpus, installed consumers and matching report/artifact/log hashes. GPU claims
-require backend-specific tests. `tools/release.py` builds and verifies the packages.
+require backend-specific tests. `tools/api_coverage.py` fails if no
+test reaches a public function. Run `tools/api_reference.py` after changing public
+signatures or docstrings. `tools/release.py` builds and verifies the packages.
 Uploads require the matching version tag and `--acceptance-root`; the release
 workflow validates by default and publishes only when explicitly requested or
 triggered by a published release. Published tags and artifacts are immutable.

@@ -10,6 +10,8 @@ from ._bridge import _StringsOwner, _take_strings, _check, _error
 
 @fieldwise_init
 struct ValidationSite(Copyable):
+    """Location of a finding; `valid` is False if the SDK cannot locate it."""
+
     var layer_identifier: String
     var stage_identifier: String
     var object_path: String
@@ -18,6 +20,8 @@ struct ValidationSite(Copyable):
 
 @fieldwise_init
 struct ValidationIssue(Copyable):
+    """One finding; `severity` is `error`, `warning` or `info`."""
+
     var identifier: String
     var severity: String
     var message: String
@@ -26,6 +30,8 @@ struct ValidationIssue(Copyable):
 
 @fieldwise_init
 struct ValidationReport(Copyable):
+    """Findings together with the working set that was checked."""
+
     var issues: List[ValidationIssue]
     var validators: List[String]
     var population_mask: List[String]
@@ -42,6 +48,7 @@ struct ValidationReport(Copyable):
         return self.error_count == 0
 
     def truncated(self) -> Bool:
+        """Whether `max_issues` left out details of further findings."""
         return UInt64(len(self.issues)) < self.total_issues
 
 
@@ -61,6 +68,7 @@ struct _ValidationOwner(Movable):
 
 
 def validator_names() raises UsdError -> List[String]:
+    """Names that `validate_stage` accepts in `validators`."""
     return _take_strings(external_call["usdm_validator_names", UInt64]())
 
 

@@ -81,6 +81,7 @@ def check(directory, compile_consumer, root, imports):
             tc = Usd.TimeCode.Default() if time is None else Usd.TimeCode(time)
             reference_path = work / (mode + "-reference-" + label + ".usda")
             reference_path.write_bytes(original)
+            rig = Usd.Stage.Open(str(path))
             reference = Usd.Stage.Open(str(reference_path))
             weights = reference.GetPrimAtPath("/Rig/Animation").GetAttribute("blendShapeWeights") if mode != "rest" else None
             if mode in INVALID:
@@ -100,6 +101,12 @@ def check(directory, compile_consumer, root, imports):
             expected = [float(c) for p in points.Get(tc) for c in p]
             assert len(actual) == len(expected) == 9, (mode, label, actual)
             assert all(math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6) for a, b in zip(actual, expected)), (mode, label, actual, expected)
+            query = UsdSkel.Cache().GetSkelQuery(UsdSkel.Skeleton(rig.GetPrimAtPath("/Rig/Skeleton")))
+            matrices = [c for m in query.ComputeSkinningTransforms(tc) for row in m for c in row]
+            xforms = [float(line.split()[2]) for line in result.stdout.splitlines() if line.startswith("XFORM ")]
+            assert len(xforms) == 16 and all(
+                math.isclose(a, b, abs_tol=1e-6) for a, b in zip(xforms, matrices, strict=True)
+            ), (mode, label, xforms, matrices)
             components += len(actual)
             samples += 1
         assert path.read_bytes() == original, mode

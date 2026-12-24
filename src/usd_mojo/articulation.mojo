@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 henlamp
 # SPDX-License-Identifier: MIT
+"""Rooted articulation arrays from a parsed physics snapshot."""
 from std.collections import Array, ImmSpan
 from std.ffi import c_int, external_call
 from .physics_snapshot import PhysicsSnapshot
@@ -55,12 +56,15 @@ struct ArticulationSnapshot(Movable):
         )
 
     def bodies(self) raises UsdError -> List[String]:
+        """Rigid body paths; their order defines the body index."""
         return self._names(0)
 
     def joints(self) raises UsdError -> List[String]:
+        """Joint paths; their order defines the joint index."""
         return self._names(1)
 
     def joint_kinds(self) raises UsdError -> List[String]:
+        """Parser kind per joint, for example `RevoluteJoint` or `D6Joint`."""
         return self._names(2)
 
     def _view[
@@ -71,63 +75,102 @@ struct ArticulationSnapshot(Movable):
         )
 
     def parents(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Parent body index per body, or -1 for a root."""
         return self._view[.int32](0)
 
     def parent_joints(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Joint index that leads to each body, or -1 for a floating root."""
         return self._view[.int32](1)
 
     def body0(self) -> ImmSpan[Int32, origin_of(self)]:
+        """First body index per joint, or -1 for the world."""
         return self._view[.int32](2)
 
     def body1(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Second body index per joint, or -1 for the world."""
         return self._view[.int32](3)
 
     def axes(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Axis per joint: 0, 1 or 2 for X, Y or Z, or -1 without one axis."""
         return self._view[.int32](4)
 
     def limit_enabled(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Seven 0/1 masks per joint in DOF order."""
         return self._view[.int32](5)
 
     def drive_enabled(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Seven 0/1 masks per joint in DOF order."""
         return self._view[.int32](6)
 
     def drive_acceleration(self) -> ImmSpan[Int32, origin_of(self)]:
+        """Seven 0/1 masks per joint: 1 for an acceleration drive, 0 for force.
+        """
         return self._view[.int32](7)
 
     def masses(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Authored mass per body in stage mass units; 0 requests a derived
+        mass.
+
+        This and the other mass fields are NaN without `PhysicsMassAPI`.
+        """
         return self._view[.float32](8)
 
     def densities(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Authored density per body in stage units; 0 if unauthored."""
         return self._view[.float32](9)
 
     def centers_of_mass(self) -> ImmSpan[Float32, origin_of(self)]:
+        """XYZ per body in its local frame.
+
+        The USD fallback of minus infinity requests a derived center.
+        """
         return self._view[.float32](10)
 
     def diagonal_inertias(self) -> ImmSpan[Float32, origin_of(self)]:
+        """XYZ per body along the principal axes; 0 if unauthored."""
         return self._view[.float32](11)
 
     def principal_axes(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Quaternion WXYZ per body; all zero if unauthored."""
         return self._view[.float32](12)
 
     def positions(self) -> ImmSpan[Float32, origin_of(self)]:
+        """World position XYZ per body in stage units."""
         return self._view[.float32](13)
 
     def orientations(self) -> ImmSpan[Float32, origin_of(self)]:
+        """World orientation WXYZ per body."""
         return self._view[.float32](14)
 
     def joint_positions(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Local XYZ for body 0, then body 1, per joint.
+
+        The parser scales them by the body and moves them to the rigid body if
+        the joint targets a descendant of it.
+        """
         return self._view[.float32](15)
 
     def joint_orientations(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Local WXYZ for body 0, then body 1, per joint."""
         return self._view[.float32](16)
 
     def limits(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Lower and upper limit for each of the seven DOF slots per joint.
+
+        Angles are in degrees and distances in stage units.
+        """
         return self._view[.float32](17)
 
     def drives(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Five drive values for each of the seven DOF slots per joint.
+
+        The order is target position, target velocity, force limit, stiffness
+        and damping.
+        """
         return self._view[.float32](18)
 
     def cone_enabled(self) -> ImmSpan[Int32, origin_of(self)]:
+        """One 0/1 mask per joint for spherical cone limits."""
         return self._view[.int32](19)
 
     def cone_limits(self) -> ImmSpan[Float32, origin_of(self)]:
@@ -139,7 +182,9 @@ struct ArticulationSnapshot(Movable):
         return self._view[.int32](21)
 
     def linear_velocities(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Initial XYZ velocity per body in stage units per second."""
         return self._view[.float32](22)
 
     def angular_velocities(self) -> ImmSpan[Float32, origin_of(self)]:
+        """Initial XYZ angular velocity per body in degrees per second."""
         return self._view[.float32](23)

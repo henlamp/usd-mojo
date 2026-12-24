@@ -59,15 +59,19 @@ struct SchemaSnapshot(Movable):
         )
 
     def attributes(self) raises UsdError -> List[String]:
+        """All attribute names, including schema fallbacks."""
         return self._names(0)
 
     def missing_values(self) raises UsdError -> List[String]:
+        """Names of the attributes without a value at the captured time."""
         return self._names(1)
 
     def relationships(self) raises UsdError -> List[String]:
+        """All relationship names."""
         return self._names(2)
 
     def value(self, name: String) raises UsdError -> Value:
+        """Resolved value; an attribute without one raises `not_found`."""
         var n = _c_bytes(name)
         return _take_value(
             external_call["usdm_schema_value", UInt64](
@@ -84,9 +88,11 @@ struct SchemaSnapshot(Movable):
         )
 
     def targets(self, name: String) raises UsdError -> List[String]:
+        """Forwarded relationship targets."""
         return self._paths(name, 0)
 
     def connections(self, name: String) raises UsdError -> List[String]:
+        """Direct attribute connections, which are not followed."""
         return self._paths(name, 1)
 
 
@@ -147,6 +153,7 @@ struct SchemaBatch(Movable, Sized):
 def schema_properties(
     name: String, *, api: Bool = False
 ) raises UsdError -> List[String]:
+    """Property names of a typed schema, or of an API schema with `api=True`."""
     var n = _c_bytes(name)
     return _take_strings(
         external_call["usdm_schema_definition", UInt64](

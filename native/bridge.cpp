@@ -17,6 +17,7 @@ static_assert(PXR_VERSION == USDM_EXPECTED_SDK_VERSION, "Selected SDK differs fr
 #include <pxr/base/gf/quatf.h>
 #include <pxr/base/gf/quatd.h>
 #include <pxr/base/gf/transform.h>
+#include <pxr/base/tf/stringUtils.h>
 #include <pxr/base/tf/errorMark.h>
 #include <pxr/base/tf/notice.h>
 #include <pxr/base/tf/weakBase.h>
@@ -178,6 +179,14 @@ TfToken attr_name(const char *name) {
     require(name && SdfPath::IsValidNamespacedIdentifier(name),
             "Invalid attribute name");
     return TfToken(name);
+}
+// USD defines these namespaces itself, so its own tools author them as not custom.
+bool custom_name(const TfToken &name) {
+    for (const char *prefix : {"xformOp:", "primvars:", "inputs:", "outputs:", "collection:",
+                               "material:binding"})
+        if (TfStringStartsWith(name.GetString(), prefix))
+            return false;
+    return true;
 }
 UsdAttribute attribute(uint64_t handle, const char *path, const char *name) {
     auto result = prim(handle, path).GetAttribute(attr_name(name));
@@ -513,7 +522,7 @@ USDM_API int32_t usdm_set_float(uint64_t handle, const char *path, const char *n
             auto token = attr_name(name);
             auto attr = item.GetAttribute(token);
             if (!attr)
-                attr = item.CreateAttribute(token, SdfValueTypeNames->Double, true);
+                attr = item.CreateAttribute(token, SdfValueTypeNames->Double, custom_name(token));
             auto tc = time_code(time, is_default);
             if (attr.GetTypeName() == SdfValueTypeNames->Double)
                 require(attr.Set(value, tc), "Cannot set double attribute");
@@ -539,7 +548,7 @@ USDM_API int32_t usdm_set_bool(uint64_t handle, const char *path, const char *na
             auto token = attr_name(name);
             auto attr = item.GetAttribute(token);
             if (!attr)
-                attr = item.CreateAttribute(token, SdfValueTypeNames->Bool, true);
+                attr = item.CreateAttribute(token, SdfValueTypeNames->Bool, custom_name(token));
             require(attr.GetTypeName() == SdfValueTypeNames->Bool,
                     "Expected a bool attribute", ErrorKind::TypeMismatch);
             require(attr.Set(bool(value), time_code(time, is_default)),
@@ -558,7 +567,7 @@ USDM_API int32_t usdm_set_text(uint64_t handle, const char *path, const char *na
             auto token = attr_name(name);
             auto attr = item.GetAttribute(token);
             if (!attr)
-                attr = item.CreateAttribute(token, SdfValueTypeNames->String, true);
+                attr = item.CreateAttribute(token, SdfValueTypeNames->String, custom_name(token));
             auto tc = time_code(time, is_default);
             if (attr.GetTypeName() == SdfValueTypeNames->String)
                 require(attr.Set(std::string(value), tc),

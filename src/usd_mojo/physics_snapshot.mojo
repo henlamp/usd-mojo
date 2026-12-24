@@ -132,8 +132,9 @@ struct PhysicsSnapshot(Movable):
         becomes no rotation; limits and drives that the joint type does not
         read are ignored. Negative finite gravity stays negative although the
         schema defines it as a request for earth gravity. A bound or inherited
-        physics material is ignored if the collider has no MaterialBindingAPI. Transform rotations of ancestors and joint targets
-        are included, also outside the selected subtrees.
+        physics material is ignored if the collider has no MaterialBindingAPI.
+        Transform rotations of ancestors and joint targets are included, also
+        outside the selected subtrees.
 
         Raises unless the snapshot was created with `check_issues=True`.
         """

@@ -7,6 +7,7 @@ from .metadata import Metadata, set_metadata, clear_metadata
 
 
 def clip_sets(stage: Stage, path: String) raises UsdError -> List[String]:
+    """Names of the composed clip sets; empty without value clips."""
     _ = stage.prim_type(path)
     try:
         var metadata = Metadata(stage, "clips", path=path)
@@ -20,6 +21,7 @@ def clip_sets(stage: Stage, path: String) raises UsdError -> List[String]:
 def clip_set(
     stage: Stage, path: String, name: String = "default"
 ) raises UsdError -> Metadata:
+    """Definition of one clip set as a metadata dictionary."""
     var metadata = Metadata(stage, "clips", path=path)
     return Metadata(metadata, name)
 
@@ -27,6 +29,7 @@ def clip_set(
 def set_clip_set(
     mut stage: Stage, path: String, data: Metadata, name: String = "default"
 ) raises UsdError:
+    """Author one clip set dictionary; other clip sets stay unchanged."""
     if name.byte_length() == 0 or ":" in name:
         raise UsdError(
             .invalid_argument, "Clip set name must be a nonempty dictionary key"
@@ -41,6 +44,7 @@ def set_clip_set(
 def clear_clip_set(
     mut stage: Stage, path: String, name: String = "default"
 ) raises UsdError:
+    """Remove one clip set opinion from the edit target."""
     if name.byte_length() == 0 or ":" in name:
         raise UsdError(
             .invalid_argument, "Clip set name must be a nonempty dictionary key"

@@ -163,3 +163,141 @@ def Xform "World"
         float drive:rotZ:physics:targetPosition = 33
     }
 }
+
+def Xform "Robot" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Xform "Trunk" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (1, 2, 3)
+        point3f physics:centerOfMass = (0.1, 0, -0.1)
+        float physics:density = 100
+        float3 physics:diagonalInertia = (1, 2, 3)
+        float physics:mass = 1
+        quatf physics:principalAxes = (0.6, 0.8, 0, 0)
+        vector3f physics:velocity = (-1, 0, 1)
+        quatd xformOp:orient = (0.8, 0, 0, 0.6)
+        double3 xformOp:translate = (1, 0, 10)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+
+    def Xform "Arm" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (2, 4, 6)
+        point3f physics:centerOfMass = (0.2, 0, -0.2)
+        float physics:density = 200
+        float3 physics:diagonalInertia = (2, 3, 4)
+        float physics:mass = 2
+        quatf physics:principalAxes = (0.6, 0.8, 0, 0)
+        vector3f physics:velocity = (-2, 0, 2)
+        quatd xformOp:orient = (0.8, 0, 0, 0.6)
+        double3 xformOp:translate = (2, 0, 20)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+
+    def Xform "Slide" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (3, 6, 9)
+        point3f physics:centerOfMass = (0.3, 0, -0.3)
+        float physics:density = 300
+        float3 physics:diagonalInertia = (3, 4, 5)
+        float physics:mass = 3
+        quatf physics:principalAxes = (0.6, 0.8, 0, 0)
+        vector3f physics:velocity = (-3, 0, 3)
+        quatd xformOp:orient = (0.8, 0, 0, 0.6)
+        double3 xformOp:translate = (3, 0, 30)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+
+    def Xform "Tool" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (4, 8, 12)
+        point3f physics:centerOfMass = (0.4, 0, -0.4)
+        float physics:density = 400
+        float3 physics:diagonalInertia = (4, 5, 6)
+        float physics:mass = 4
+        quatf physics:principalAxes = (0.6, 0.8, 0, 0)
+        vector3f physics:velocity = (-4, 0, 4)
+        quatd xformOp:orient = (0.8, 0, 0, 0.6)
+        double3 xformOp:translate = (4, 0, 40)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+
+    def Xform "Tip" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (5, 10, 15)
+        point3f physics:centerOfMass = (0.5, 0, -0.5)
+        float physics:density = 500
+        float3 physics:diagonalInertia = (5, 6, 7)
+        float physics:mass = 5
+        quatf physics:principalAxes = (0.6, 0.8, 0, 0)
+        vector3f physics:velocity = (-5, 0, 5)
+        quatd xformOp:orient = (0.8, 0, 0, 0.6)
+        double3 xformOp:translate = (5, 0, 50)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+
+    def PhysicsRevoluteJoint "Shoulder" (
+        prepend apiSchemas = ["PhysicsDriveAPI:angular"]
+    )
+    {
+        float drive:angular:physics:damping = 2
+        float drive:angular:physics:stiffness = 80
+        float drive:angular:physics:targetPosition = 10
+        uniform token drive:angular:physics:type = "acceleration"
+        uniform token physics:axis = "Z"
+        rel physics:body0 = </Robot/Trunk>
+        rel physics:body1 = </Robot/Arm>
+        point3f physics:localPos0 = (1, 2, 3)
+        point3f physics:localPos1 = (4, 5, 6)
+        quatf physics:localRot0 = (0.8, 0.6, 0, 0)
+        quatf physics:localRot1 = (0.6, 0, 0.8, 0)
+        float physics:lowerLimit = -90
+        float physics:upperLimit = 90
+    }
+
+    def PhysicsPrismaticJoint "Rail" (
+        prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+    )
+    {
+        float drive:linear:physics:targetVelocity = 4
+        uniform token physics:axis = "Y"
+        rel physics:body0 = </Robot/Arm>
+        rel physics:body1 = </Robot/Slide>
+        point3f physics:localPos1 = (0, 7, 0)
+        float physics:lowerLimit = 0
+        float physics:upperLimit = 5
+    }
+
+    def PhysicsDistanceJoint "Cable"
+    {
+        rel physics:body0 = </Robot/Slide>
+        rel physics:body1 = </Robot/Tool>
+        float physics:maxDistance = 6
+    }
+
+    def PhysicsJoint "Wrist" (
+        prepend apiSchemas = ["PhysicsLimitAPI:rotX", "PhysicsLimitAPI:transZ", "PhysicsDriveAPI:rotY"]
+    )
+    {
+        float drive:rotY:physics:maxForce = 9
+        uniform token drive:rotY:physics:type = "acceleration"
+        float limit:rotX:physics:high = 12
+        float limit:rotX:physics:low = -12
+        float limit:transZ:physics:high = 1
+        float limit:transZ:physics:low = 1
+        rel physics:body0 = </Robot/Tool>
+        rel physics:body1 = </Robot/Tip>
+    }
+}

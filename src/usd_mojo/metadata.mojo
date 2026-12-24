@@ -20,6 +20,11 @@ from ._bridge import (
 
 
 struct CompositionArc(Copyable):
+    """Reference or payload; an empty asset path targets the same layer.
+
+    Offset and scale map the target's time codes into this layer.
+    """
+
     var asset_path: String
     var prim_path: String
     var offset: Float64
@@ -55,6 +60,13 @@ def _operation(name: String) raises UsdError -> Int:
 
 
 struct Metadata(Movable):
+    """Own one metadata value: a base value, a dictionary or an SDK list
+    operation.
+
+    Reading copies the value. Edits take effect only through `set_metadata` or
+    `set_layer_field`.
+    """
+
     var _handle: UInt64
 
     @staticmethod
@@ -180,9 +192,11 @@ struct Metadata(Movable):
             external_call["usdm_meta_close", NoneType](self._handle)
 
     def type_name(self) raises UsdError -> String:
+        """SDK C++ type name, also for values that `value` does not support."""
         return _take_text(external_call["usdm_meta_type", UInt64](self._handle))
 
     def is_dictionary(self) raises UsdError -> Bool:
+        """Whether `keys`, `set` and `erase` apply."""
         var result = external_call["usdm_meta_is_dictionary", c_int](
             self._handle
         )
@@ -190,16 +204,19 @@ struct Metadata(Movable):
         return result != 0
 
     def keys(self) raises UsdError -> List[String]:
+        """Sorted keys of this dictionary level."""
         return _take_strings(
             external_call["usdm_meta_keys", UInt64](self._handle)
         )
 
     def value(self) raises UsdError -> Value:
+        """Convert a base value; dictionaries and list operations raise."""
         return _take_value(
             external_call["usdm_meta_value", UInt64](self._handle)
         )
 
     def set(mut self, key: String, value: Metadata) raises UsdError:
+        """Insert or replace a copy of `value` under this key."""
         var data = _c_bytes(key)
         _check(
             Int64(
@@ -210,6 +227,7 @@ struct Metadata(Movable):
         )
 
     def erase(mut self, key: String) raises UsdError:
+        """Remove a key; a missing key is no error."""
         var data = _c_bytes(key)
         _check(
             Int64(
@@ -222,6 +240,11 @@ struct Metadata(Movable):
     def items(
         self, operation: String = "explicit"
     ) raises UsdError -> List[String]:
+        """Items of a path, token or string list for one list operation.
+
+        `operation` is `explicit`, `prepend`, `append`, `delete`, `add` or
+        `order`.
+        """
         var op = _operation(operation)
         return _take_strings(
             external_call["usdm_meta_list_strings", UInt64](
@@ -232,6 +255,7 @@ struct Metadata(Movable):
     def arcs(
         self, operation: String = "prepend"
     ) raises UsdError -> List[CompositionArc]:
+        """References or payloads of one list operation, as for `items`."""
         var op = _operation(operation)
         var count = external_call["usdm_meta_arc_count", Int64](
             self._handle, c_int(op)
@@ -302,6 +326,10 @@ def set_metadata(
     attribute: String = "",
     dictionary: String = "",
 ) raises UsdError:
+    """Author metadata of the stage, a prim (`path`) or an attribute.
+
+    `dictionary` selects a nested key such as `outer:inner`.
+    """
     _author_metadata(
         stage, key, value._handle, path, attribute, dictionary, False
     )
@@ -315,12 +343,14 @@ def clear_metadata(
     attribute: String = "",
     dictionary: String = "",
 ) raises UsdError:
+    """Remove the edit target's opinion; the arguments match `set_metadata`."""
     _author_metadata(stage, key, 0, path, attribute, dictionary, True)
 
 
 def set_layer_field(
     mut layer: Layer, key: String, value: Metadata, *, path: String = "/"
 ) raises UsdError:
+    """Author a raw field of an existing prim or property spec in this layer."""
     var p = _c_bytes(path)
     var k = _c_bytes(key)
     _check(
@@ -339,6 +369,7 @@ def set_layer_field(
 def clear_layer_field(
     mut layer: Layer, key: String, *, path: String = "/"
 ) raises UsdError:
+    """Remove a raw field from this layer; weaker layers are unaffected."""
     var p = _c_bytes(path)
     var k = _c_bytes(key)
     _check(

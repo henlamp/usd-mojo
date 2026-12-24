@@ -113,6 +113,9 @@ struct ArraySnapshot(Movable):
     def view[
         dtype: DType
     ](self) raises UsdError -> ImmSpan[Scalar[dtype], origin_of(self)]:
+        """Borrow the packed components; `dtype` must match the USD storage
+        type.
+        """
         comptime kind = _component_kind[dtype]()
         if kind == 0 or self._kind != UInt64(kind):
             raise UsdError(

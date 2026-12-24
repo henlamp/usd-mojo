@@ -9,6 +9,12 @@ from .value import Value
 
 @fieldwise_init
 struct ValueTypeInfo(Copyable):
+    """One registered USD value type.
+
+    `readable_writable` states whether `Value` supports it, `native_view`
+    whether `ArraySnapshot` does.
+    """
+
     var name: String
     var cpp_type: String
     var role: String
@@ -18,6 +24,7 @@ struct ValueTypeInfo(Copyable):
 
 
 def value_types() raises UsdError -> List[ValueTypeInfo]:
+    """List all value types that the linked SDK registers, sorted by name."""
     var fields = _take_strings(external_call["usdm_value_types", UInt64]())
     if len(fields) % 6:
         raise UsdError(.internal, "Invalid value type catalog")
@@ -38,12 +45,19 @@ def value_types() raises UsdError -> List[ValueTypeInfo]:
 
 @fieldwise_init
 struct SchemaTypeInfo(Copyable):
+    """One registered schema with its property names.
+
+    `kind` is `typed`, `api`, `abstract` or `unapplied`.
+    """
+
     var name: String
     var kind: String
     var properties: List[String]
 
 
 def schema_types() raises UsdError -> List[SchemaTypeInfo]:
+    """List all schemas of the SDK and its registered plugins, sorted by name.
+    """
     var fields = _take_strings(external_call["usdm_schema_types", UInt64]())
     if len(fields) % 3:
         raise UsdError(.internal, "Invalid schema catalog")

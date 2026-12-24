@@ -35,6 +35,9 @@ def main() raises:
     var b = index_of(paths, "/World/B/Triangle")
     assert_true(sources[a].byte_length() > 0)
     assert_equal(sources[a], sources[b])
+    assert_equal(len(cache.types()), len(paths))
+    for i in range(len(paths)):
+        assert_equal(cache.types()[i], stage.prim_type(paths[i]))
     set_local_matrices(
         stage,
         [

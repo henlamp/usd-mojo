@@ -23,6 +23,13 @@ def _selector(value: String, choices: List[String]) raises UsdError -> Int:
 
 
 struct SplineKnot(Copyable):
+    """One knot with its following segment.
+
+    `interpolation` is `block`, `held`, `linear` or `curve`. A `pre_value` makes
+    the value jump at the knot. Slopes are values per time code. Tangent widths
+    apply to Bezier splines only.
+    """
+
     var time: Float64
     var value: Float64
     var interpolation: String
@@ -62,6 +69,10 @@ struct SplineKnot(Copyable):
 
 @fieldwise_init
 struct SplineExtrapolation(Copyable):
+    """Behavior before the first or after the last knot; see
+    `set_extrapolation`.
+    """
+
     var mode: String
     var slope: Float64
     var boundary: Optional[Float64]
@@ -69,6 +80,8 @@ struct SplineExtrapolation(Copyable):
 
 @fieldwise_init
 struct SplineLoop(Copyable):
+    """Repetition of the knots from `start` to `end`; see `set_inner_loop`."""
+
     var start: Float64
     var end: Float64
     var before: Int
@@ -143,6 +156,8 @@ struct Spline(Movable):
             external_call["usdm_spline_close", NoneType](self._handle)
 
     def set_knot(mut self, knot: SplineKnot) raises UsdError:
+        """Insert a knot or replace the one at this time; its metadata is kept.
+        """
         var data: Array[Float64, 8] = [
             knot.time,
             knot.value,
@@ -193,6 +208,9 @@ struct Spline(Movable):
         )
 
     def knot(self, time: Float64) raises UsdError -> SplineKnot:
+        """Read the knot at exactly this time; without one it raises
+        `not_found`.
+        """
         var data = Array[Float64, 8]()
         var modes = Array[Int32, 3]()
         _check(
@@ -231,17 +249,24 @@ struct Spline(Movable):
         )
 
     def knot_times(self) raises UsdError -> List[Float64]:
+        """Knot times in ascending order."""
         var result = _take_value(
             external_call["usdm_spline_times", UInt64](self._handle)
         )
         return result.numbers.copy()
 
     def remove_knot(mut self, time: Float64) raises UsdError:
+        """Remove the knot at exactly this time."""
         _check(Int64(external_call["usdm_spline_remove", c_int](self._handle, time)))
 
     def evaluate(
         self, time: Float64, *, mode: String = "value"
     ) raises UsdError -> Float64:
+        """Evaluate at a time code; without a value it raises `not_found`.
+
+        `mode` is `value`, `derivative` or `held`. With the prefix `pre_`, as in
+        `pre_value`, the result is the limit from the left.
+        """
         var m = _selector(
             mode,
             [
@@ -268,6 +293,13 @@ struct Spline(Movable):
         slope: Float64 = 0,
         boundary: Optional[Float64] = None,
     ) raises UsdError:
+        """Set the behavior after the last knot, or before the first one.
+
+        `mode` is `block`, `held`, `linear`, `sloped`, `repeat`, `reset` or
+        `oscillate`. `slope` applies to `sloped` only. The last three loop the
+        whole spline, or the part between this end and the knot at time
+        `boundary`.
+        """
         var m = _selector(
             mode,
             [
@@ -297,6 +329,9 @@ struct Spline(Movable):
         )
 
     def author(self, mut stage: Stage, path: String, name: String) raises UsdError:
+        """Author a copy as the attribute's value, creating the attribute if
+        needed.
+        """
         var p = _c_bytes(path)
         var n = _c_bytes(name)
         _check(
@@ -310,6 +345,7 @@ struct Spline(Movable):
     def extrapolation(
         self, *, before: Bool = False
     ) raises UsdError -> SplineExtrapolation:
+        """Read the behavior after the last knot, or before the first one."""
         var result = _take_value(
             external_call["usdm_spline_options", UInt64](
                 self._handle, c_int(0 if before else 1)
@@ -340,6 +376,10 @@ struct Spline(Movable):
         after: Int = 0,
         offset: Float64 = 0,
     ) raises UsdError:
+        """Repeat the knots from `start` to `end` before and after that range.
+
+        Each repetition adds `offset` to the values. `start` needs a knot.
+        """
         _check(
             Int64(
                 external_call["usdm_spline_loop", c_int](
@@ -349,6 +389,7 @@ struct Spline(Movable):
         )
 
     def inner_loop(self) raises UsdError -> SplineLoop:
+        """Read the loop; `end` equal to `start` means none."""
         var result = _take_value(
             external_call["usdm_spline_options", UInt64](self._handle, c_int(2))
         )
@@ -361,11 +402,13 @@ struct Spline(Movable):
         )
 
     def knot_metadata(self, time: Float64) raises UsdError -> Metadata:
+        """Custom data dictionary of the knot at this time."""
         return Metadata._from_handle(
             external_call["usdm_spline_knot_metadata", UInt64](self._handle, time)
         )
 
     def set_knot_metadata(mut self, time: Float64, data: Metadata) raises UsdError:
+        """Replace the custom data dictionary of the knot at this time."""
         _check(
             Int64(
                 external_call["usdm_spline_knot_metadata_set", c_int](

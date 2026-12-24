@@ -43,7 +43,8 @@ The SDK resolves assets and plugins; untrusted scenes need process isolation.
 Physics simulation is outside the library. Stages are move-only and must not
 be accessed concurrently.
 
-[API](docs/API.md) · [Compatibility](docs/COMPATIBILITY.md) ·
+[Guide](docs/API.md) · [API](docs/REFERENCE.md) ·
+[Compatibility](docs/COMPATIBILITY.md) ·
 [Tests](docs/VALIDATION.md) · [Benchmarks](docs/BENCHMARKS.md).
 
 [MIT](LICENSE). OpenUSD and other SDK dependencies retain their own licenses;

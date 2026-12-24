@@ -38,6 +38,11 @@ struct CameraData(Copyable):
 def read_primvar(
     stage: Stage, path: String, name: String, time: TimeCode = .default
 ) raises UsdError -> PrimvarData:
+    """Read a primvar without its `primvars:` prefix.
+
+    Values are neither inherited nor expanded by their indices;
+    `inherited_primvar` does both.
+    """
     var property = String("primvars:", name)
     var values = stage.read_value(path, property, time)
     var indices = List[Int32]()
@@ -59,6 +64,10 @@ def read_primvar(
 def read_normals(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> PrimvarData:
+    """Read the `normals` attribute of a mesh.
+
+    A `primvars:normals` opinion, which USD prefers, needs `read_primvar`.
+    """
     if stage.prim_type(path) != "Mesh":
         raise UsdError(.type_mismatch, "Normals snapshot requires a Mesh prim")
     return PrimvarData(
@@ -73,6 +82,7 @@ def read_normals(
 def read_camera(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> CameraData:
+    """Read a camera with its row-major local-to-world matrix."""
     if stage.prim_type(path) != "Camera":
         raise UsdError(
             .invalid_argument, "Camera snapshot requires a Camera prim"

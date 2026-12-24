@@ -8,7 +8,9 @@ from build import BUILD, ROOT
 from evidence import source_hash
 
 
-def snapshot(root=ROOT):
+def snapshot(root=ROOT, undocumented=None):
+    """Collect public declarations; append names without a docstring to the list."""
+    undocumented = [] if undocumented is None else undocumented
     declarations = {}
     magic = {"__init__", "__deinit__", "__eq__", "__ne__", "write_to"}
 
@@ -32,7 +34,7 @@ def snapshot(root=ROOT):
             match = type_match if indent == 0 and type_match else function
             if (
                 match
-                and indent in {0, 4}
+                and (indent == 0 or (indent == 4 and owner))
                 and public(match[1])
                 and (not owner or public(owner))
             ):
@@ -48,6 +50,9 @@ def snapshot(root=ROOT):
                 name = ".".join(
                     x for x in (path.stem, owner, match[1] if function else "") if x
                 )
+                lifecycle = function and match[1].startswith("__")
+                if not lifecycle and not lines[i + 1].strip().startswith('"""'):
+                    undocumented.append(name)
                 declarations.setdefault(name, []).append(
                     " ".join(decorators + signature)[:-1]
                 )
@@ -87,7 +92,10 @@ def canonical(declarations):
 
 
 def check():
-    actual = snapshot()
+    undocumented = []
+    actual = snapshot(undocumented=undocumented)
+    if undocumented:
+        raise RuntimeError(f"Public API without a docstring: {', '.join(undocumented)}")
     previous = json.loads((ROOT / "tests/api/usd_mojo-0.1.json").read_text())
     current_signatures = canonical(actual["declarations"])
     for name, signatures in canonical(previous["declarations"]).items():

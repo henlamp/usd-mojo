@@ -12,6 +12,8 @@ from ._bridge import _StringsOwner, _c_bytes, _error, _check, _take_strings
 
 @fieldwise_init
 struct AssetDependency(Copyable):
+    """One dependency; `kind` is `layer`, `asset` or `unresolved`."""
+
     var kind: String
     var path: String
 
@@ -134,6 +136,7 @@ struct AssetBatch(Movable):
             external_call["usdm_asset_batch_close", NoneType](self._handle)
 
     def resolved_paths(self) raises UsdError -> List[String]:
+        """Resolved path per requested asset, in request order."""
         return _take_strings(
             external_call["usdm_asset_batch_names", UInt64](self._handle)
         )
@@ -141,6 +144,7 @@ struct AssetBatch(Movable):
     def bytes(
         self, index: Int
     ) raises UsdError -> ImmSpan[UInt8, origin_of(self)]:
+        """Borrow the raw bytes of the asset at this request index."""
         var data = Array[UInt64, 2]()
         _check(
             Int64(
