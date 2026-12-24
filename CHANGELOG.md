@@ -10,6 +10,17 @@
 - `PhysicsSnapshot` returns false for an unauthored `invertFilteredGroups` instead of
   an uninitialized value.
 - `layer_dependencies` lists what one layer file refers to without opening a stage.
+- `AttributeColumn` reads one attribute of many prims as an array, with missing
+  values marked, including vendor attributes without a registered schema.
+  `find_prims` and `property_names` find the prims and what they author.
+- `PoseWriter` and `ColumnWriter` write world poses and numeric state of many prims
+  per call, live or as time samples.
+- `InstancedPhysics` reads and writes rigid bodies and shapes of a `PointInstancer`.
+  The SDK parser skips them, or reads a prototype outside the instancer as a single
+  object; the issues `skipped_instancer` and `parsed_prototype` report this.
+- `MeshBatch(..., include_materials=True)` returns materials per mesh and per face.
+- `read_light`, `read_render_product` and `read_render_settings` read lights and
+  render products. Light inputs with outdated names, which the SDK ignores, are listed.
 - `RuntimeSceneCache` refreshes return immediately if nothing changed.
 - `Value.as_bool`, `as_int`, `as_float` and `as_string` return one element and
   raise `type_mismatch` for any other type.
@@ -17,6 +28,7 @@
   definition. Without it, an unknown name now raises `not_found` instead of
   `invalid_argument`.
 - Every public type and function is documented; `docs/REFERENCE.md` lists them all.
+- `examples/simulate.mojo` runs a simulation loop and records it in a separate layer.
 - `examples/robot_scene.mojo` authors a robot with physics and reads it back.
 - `Stage.set_float` accepts infinity, so that open joint limits can be written back.
 
@@ -32,8 +44,8 @@ Fixed results that differed from the SDK:
   subsets, through `full`, `preview` and `physics` bindings and through shared networks.
 - `Stage.transform` returns the right scale and rotation for scales below 1e-5 and no
   longer takes 32-bit rounding for shear.
-- `set_metadata` converts to the registered type or raises `type_mismatch`; a value of
-  another type could be lost on saving.
+- `set_metadata` converts to the registered type or raises `type_mismatch`, also if an
+  integer would lose its fraction; a value of another type could be lost on saving.
 - `set_values` maps path expressions through a reference edit target.
 - `composition_arcs` lists only layers with an opinion about the prim.
 - `Layer.field_names` and `Metadata(layer, key)` include unregistered fields.
@@ -58,7 +70,7 @@ Changed results, so that the typed readers agree with the SDK parser:
   material instead of 0.5. Check `specified` and choose the solver's default.
 - `resolve_physics_scene` uses 9.81 m/s² for earth gravity instead of 9.80665.
 
-The bridge ABI version is 3; a module and a bridge from different releases refuse to
+The bridge ABI version is 4; a module and a bridge from different releases refuse to
 work together.
 
 ## 0.3.0 — 2026-12-02

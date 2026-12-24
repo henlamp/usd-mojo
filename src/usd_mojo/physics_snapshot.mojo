@@ -31,7 +31,8 @@ struct PhysicsIssue(Copyable):
 
     An `error` marks a descriptor that contradicts the input: `unknown_axis`,
     `missing_joint_target`, `multiple_joint_targets`, `one_sided_limit`,
-    `unknown_drive_type`, `ignored_material` or `negative_gravity`. A `warning` marks input without effect:
+    `unknown_drive_type`, `ignored_material`, `negative_gravity`,
+    `skipped_instancer` or `parsed_prototype`. A `warning` marks input without effect:
     `zero_quaternion` or `ignored_joint_api`.
     """
 

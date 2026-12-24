@@ -47,7 +47,7 @@ may occur before a more specific condition can be established. Resource errors
 do not promise recovery from every runtime allocation failure. Composition
 warnings may leave a stage usable; `composition_errors()` exposes unresolved arcs.
 
-The native bridge uses ABI 2. Compile consumers against the matching bridge.
+The native bridge uses ABI 4. Compile consumers against the matching bridge.
 
 ## Compatibility policy
 

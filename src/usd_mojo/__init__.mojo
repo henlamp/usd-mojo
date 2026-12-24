@@ -161,3 +161,19 @@ from .composition import (
     set_specialize_opinions,
     clear_arc_opinions,
 )
+from .columns import (
+    AttributeColumn,
+    ColumnWriter,
+    find_prims,
+    property_names,
+)
+from .poses import PoseWriter
+from .instanced_physics import InstancedPhysics
+from .rendering import (
+    LightData,
+    RenderProductData,
+    RenderVarData,
+    read_light,
+    read_render_product,
+    read_render_settings,
+)

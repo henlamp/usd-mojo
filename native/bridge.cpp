@@ -268,7 +268,7 @@ USDM_API int32_t usdm_error_kind() noexcept {
     return static_cast<int32_t>(core_error.kind);
 }
 USDM_API int32_t usdm_abi_version() noexcept {
-    return 3;
+    return 4;
 }
 USDM_API int32_t usdm_sdk_version() noexcept {
     return PXR_VERSION;
@@ -956,6 +956,10 @@ UsdStageRefPtr usdm_internal_stage(uint64_t h) { return owner(h).stage; }
 #include "authoring_bridge.h"
 
 #include "array_bridge.h"
+#include "columns_bridge.h"
+#include "state_bridge.h"
+#include "instancer_bridge.h"
+#include "light_render_bridge.h"
 
 #include "validation_bridge.h"
 

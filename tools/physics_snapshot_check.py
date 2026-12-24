@@ -18,6 +18,7 @@ FIXTURES = (
     "batched_scene.usda",
     "articulations.usda",
     "instanced_colliders.usda",
+    "simulation.usda",
 )
 DOFS = {"distance", "transX", "transY", "transZ", "rotX", "rotY", "rotZ"}
 DRIVES = {"D6Joint": DOFS, "RevoluteJoint": {"angular"}, "PrismaticJoint": {"linear"}}
@@ -122,6 +123,28 @@ def issue_reference(stage):
                         add("apiSchemas", "ignored_joint_api", "warning")
                     elif prim.GetAttribute(name).Get() not in {"force", "acceleration"}:
                         add(name, "unknown_drive_type")
+    for instancer in stage.Traverse(Usd.TraverseInstanceProxies()):
+        path = instancer.GetPath()
+        above = [stage.GetPrimAtPath(p) for p in path.GetPrefixes()[:-1]]
+        # An instancer inside another one is skipped together with it.
+        if not instancer.IsA(UsdGeom.PointInstancer) or any(
+            p.IsA(UsdGeom.PointInstancer) for p in above
+        ):
+            continue
+        for target in UsdGeom.PointInstancer(instancer).GetPrototypesRel().GetForwardedTargets():
+            inside = Usd.PrimRange(
+                stage.GetPrimAtPath(target), Usd.TraverseInstanceProxies(Usd.PrimAllPrimsPredicate)
+            )
+            schemas = {"PhysicsRigidBodyAPI", "PhysicsCollisionAPI"}
+            if any(
+                schemas & set(p.GetAppliedSchemas()) or p.IsA(UsdPhysics.Joint) for p in inside
+            ):
+                above = [stage.GetPrimAtPath(p) for p in target.GetPrefixes()]
+                skipped = any(
+                    p.IsA(UsdGeom.PointInstancer) or not Usd.PrimDefaultPredicate(p) for p in above
+                )
+                code = "skipped_instancer" if skipped else "parsed_prototype"
+                issues.add((str(path), "prototypes", "error", code))
     return issues
 
 

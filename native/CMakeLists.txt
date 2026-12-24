@@ -29,7 +29,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_L
 endif()
 target_include_directories(usd_mojo_bridge PRIVATE ${PXR_INCLUDE_DIRS})
 target_include_directories(usd_mojo_bridge SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/openusd)
-target_link_libraries(usd_mojo_bridge PRIVATE usd usdGeom usdPhysics usdShade usdSkel usdUtils usdValidation sdf ar plug tf gf vt ts work OpenSubdiv::osdCPU)
+target_link_libraries(usd_mojo_bridge PRIVATE usd usdGeom usdPhysics usdShade usdLux usdRender usdSkel usdUtils usdValidation sdf ar plug tf gf vt ts work OpenSubdiv::osdCPU)
 # The Conda SDK is built with Python support. Standalone C++/Mojo hosts must
 # provide its CPython symbols even though this bridge never calls the Python API.
 if(TARGET Python3::Python)
@@ -62,7 +62,7 @@ if(USD_MOJO_TESTS)
   endif()
   target_include_directories(diagnostic_ownership PRIVATE ${PXR_INCLUDE_DIRS})
   target_include_directories(diagnostic_ownership SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/openusd)
-  target_link_libraries(diagnostic_ownership PRIVATE usd usdGeom usdPhysics usdShade usdSkel usdUtils usdValidation sdf ar plug tf gf vt ts work OpenSubdiv::osdCPU)
+  target_link_libraries(diagnostic_ownership PRIVATE usd usdGeom usdPhysics usdShade usdLux usdRender usdSkel usdUtils usdValidation sdf ar plug tf gf vt ts work OpenSubdiv::osdCPU)
   if(TARGET Python3::Python)
     target_link_libraries(diagnostic_ownership PRIVATE Python3::Python)
   endif()

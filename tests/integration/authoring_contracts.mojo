@@ -293,6 +293,7 @@ def check_sdk_agreement(directory: String) raises:
     )
     assert_equal(stage.meters_per_unit(), 0.5)
     var rejected = 0
+    var fraction = False
     try:
         set_metadata(
             stage, "metersPerUnit", Metadata(Value.text("string", ["wide"]))
@@ -300,6 +301,15 @@ def check_sdk_agreement(directory: String) raises:
     except e:
         rejected += 1
         assert_equal(e.kind, UsdErrorKind.type_mismatch)
+    # Integers must not lose their fraction.
+    set_metadata(stage, "framePrecision", Metadata(Value.floating("double", [4])))
+    try:
+        set_metadata(
+            stage, "framePrecision", Metadata(Value.floating("double", [2.7]))
+        )
+    except e:
+        fraction = e.kind == UsdErrorKind.type_mismatch
+    assert_true(fraction)
     # Micrometre scales keep their size and rotation.
     set_local_matrices(
         stage,

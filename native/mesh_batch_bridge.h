@@ -15,6 +15,10 @@ struct MeshBatchOwner {
     std::vector<int64_t> point_offsets{0}, face_offsets{0}, index_offsets{0};
     std::vector<int64_t> normal_offsets{0}, uv_offsets{0};
     std::vector<double> matrices;
+    // Materials per instance; face records only exist for meshes with subsets.
+    std::vector<std::string> materials;
+    std::vector<int32_t> mesh_materials, face_records, face_materials;
+    std::vector<int64_t> face_material_offsets{0};
 };
 MeshBatchOwner &mesh_batch_owner(uint64_t h) {
     require(h, "Mesh batch is closed");
@@ -146,14 +150,97 @@ SurfaceData capture_surface(const SurfaceRequest &request, UsdTimeCode time, con
     check_diagnostics(diagnostics);
     return result;
 }
+// Bindings are inherited from outside an instance, so every instance is resolved
+// on its own path. Equal assignments of one geometry share a face record.
+void capture_materials(MeshBatchOwner &result, const std::vector<UsdPrim> &instances,
+                       const std::vector<MeshOwner> &meshes, UsdTimeCode time,
+                       const TfToken &purpose) {
+    std::vector<UsdPrim> consumers = instances;
+    std::vector<std::vector<UsdGeomSubset>> subsets(instances.size());
+    for (size_t i = 0; i < instances.size(); ++i)
+        for (const auto &subset :
+             UsdShadeMaterialBindingAPI(instances[i]).GetMaterialBindSubsets()) {
+            TfToken type;
+            subset.GetElementTypeAttr().Get(&type);
+            if (type != UsdGeomTokens->face)
+                continue;
+            subsets[i].push_back(subset);
+            consumers.push_back(subset.GetPrim());
+        }
+    const auto bound = UsdShadeMaterialBindingAPI::ComputeBoundMaterials(consumers, purpose);
+    require(bound.size() == consumers.size(), "Material count mismatch", ErrorKind::Internal);
+    std::map<SdfPath, int32_t> indices;
+    auto index = [&](const UsdShadeMaterial &material) {
+        if (!material)
+            return int32_t(-1);
+        // Copies of one prototype's material count once, under the first path.
+        const auto p = material.GetPrim();
+        const auto source = p.IsInstanceProxy() ? p.GetPrimInPrototype() : p;
+        const auto inserted = indices.emplace(source.GetPath(), int32_t(indices.size()));
+        if (inserted.second)
+            result.materials.push_back(material.GetPath().GetString());
+        return inserted.first->second;
+    };
+    std::map<std::pair<int32_t, std::vector<int32_t>>, int32_t> records;
+    size_t next = instances.size();
+    for (size_t i = 0; i < instances.size(); ++i) {
+        const auto whole = index(bound[i]);
+        result.mesh_materials.push_back(whole);
+        if (subsets[i].empty()) {
+            result.face_records.push_back(-1);
+            continue;
+        }
+        // The same subsets of one geometry always select the same faces.
+        std::vector<int32_t> assigned{whole};
+        for (size_t k = 0; k < subsets[i].size(); ++k)
+            assigned.push_back(index(bound[next + k]));
+        next += subsets[i].size();
+        const auto key = std::make_pair(result.geometry[i], assigned);
+        const auto found = records.find(key);
+        if (found != records.end()) {
+            result.face_records.push_back(found->second);
+            continue;
+        }
+        const auto record = int32_t(result.face_material_offsets.size() - 1);
+        records.emplace(key, record);
+        result.face_records.push_back(record);
+        const auto start = result.face_materials.size();
+        const auto faces = meshes[result.geometry[i]].counts.size();
+        result.face_materials.resize(start + faces, whole);
+        std::vector<bool> taken(faces, false);
+        for (size_t k = 0; k < subsets[i].size(); ++k) {
+            VtIntArray selected;
+            subsets[i][k].GetIndicesAttr().Get(&selected, time);
+            const auto where = "Mesh subset <" + subsets[i][k].GetPath().GetString() + "> ";
+            for (const int face : selected) {
+                require(face >= 0 && size_t(face) < faces, where + "selects a missing face",
+                        ErrorKind::InvalidData);
+                // An unbound subset leaves its faces with the mesh's material.
+                if (assigned[k + 1] < 0)
+                    continue;
+                // The first of overlapping subsets keeps the face.
+                if (taken[face])
+                    continue;
+                taken[face] = true;
+                result.face_materials[start + face] = assigned[k + 1];
+            }
+        }
+        result.face_material_offsets.push_back(int64_t(result.face_materials.size()));
+    }
+}
 } // namespace
 USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, int32_t d,
                                        int32_t proxies, int32_t parallel,
-                                       int32_t surface) noexcept {
+                                       int32_t surface, int32_t materials,
+                                       const char *purpose) noexcept {
     return protect_owned([&] {
         require(root && *root, "Mesh batch root required");
         SdfPath path(root);
         require(path.IsAbsoluteRootOrPrimPath(), "Invalid mesh batch root");
+        const TfToken binding(purpose ? purpose : "");
+        require(binding == UsdShadeTokens->allPurpose || binding == UsdShadeTokens->preview ||
+                    binding == UsdShadeTokens->full || binding == "physics",
+                "Unknown material purpose");
         auto stage = owner(h).stage;
         auto start =
             path.IsAbsoluteRootPath() ? stage->GetPseudoRoot() : stage->GetPrimAtPath(path);
@@ -180,7 +267,7 @@ USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, i
             }
             result->paths.push_back(p.GetPath().GetString());
             result->geometry.push_back(inserted.first->second);
-            if (surface)
+            if (surface || materials)
                 instances.push_back(p);
             const auto offset = result->matrices.size();
             result->matrices.resize(offset + 16);
@@ -221,6 +308,8 @@ USDM_API uint64_t usdm_mesh_batch_open(uint64_t h, const char *root, double t, i
                 result->surface_indices[i] = index;
             }
         }
+        if (materials)
+            capture_materials(*result, instances, meshes, time, binding);
         std::vector<SurfaceData> surfaces(requests.size());
         if (surface)
             capture_batch(requests.size(), parallel, [&](size_t i) {
@@ -272,11 +361,12 @@ USDM_API uint64_t usdm_mesh_batch_names(uint64_t h, int32_t kind) noexcept {
     return protect_owned([&] {
         auto result = std::make_unique<StringsOwner>();
         auto &b = mesh_batch_owner(h);
-        require(kind >= 0 && kind <= 3, "Invalid mesh batch selector");
+        require(kind >= 0 && kind <= 4, "Invalid mesh batch selector");
         result->values = kind == 0   ? b.paths
                          : kind == 1 ? b.sources
                          : kind == 2 ? b.normal_modes
-                                     : b.uv_modes;
+                         : kind == 3 ? b.uv_modes
+                                     : b.materials;
         return result;
     });
 }
@@ -286,7 +376,8 @@ USDM_API int32_t usdm_mesh_batch_info(uint64_t h, uint64_t *out, int64_t size) n
             auto &b = mesh_batch_owner(h);
             write_batch_buffers(out, size, b.points, b.counts, b.indices, b.point_offsets,
                                 b.face_offsets, b.index_offsets, b.geometry, b.matrices, b.normals,
-                                b.uvs, b.normal_offsets, b.uv_offsets, b.surface_indices);
+                                b.uvs, b.normal_offsets, b.uv_offsets, b.surface_indices, b.mesh_materials,
+                                b.face_records, b.face_materials, b.face_material_offsets);
             return int32_t(0);
         },
         int32_t(-1));

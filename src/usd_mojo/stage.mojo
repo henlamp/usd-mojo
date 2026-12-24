@@ -96,7 +96,7 @@ struct Stage(Movable):
     ) raises UsdError:
         self._handle = 0
         var _filename_utf8 = _c_bytes(filename)
-        if external_call["usdm_abi_version", c_int]() != 3:
+        if external_call["usdm_abi_version", c_int]() != 4:
             raise UsdError(.incompatible, "Incompatible usd-mojo bridge ABI")
         if create or load_payloads:
             self._handle = external_call["usdm_stage_open", UInt64](
@@ -123,7 +123,7 @@ struct Stage(Movable):
         Search paths configure the SDK default asset resolver for this stage.
         """
         self._handle = 0
-        if external_call["usdm_abi_version", c_int]() != 3:
+        if external_call["usdm_abi_version", c_int]() != 4:
             raise UsdError(.incompatible, "Incompatible usd-mojo bridge ABI")
         var path = _c_bytes(filename)
         var mask = _StringsOwner(population_mask)
@@ -143,7 +143,7 @@ struct Stage(Movable):
         load_payloads: Bool = True,
     ) raises UsdError:
         self._handle = 0
-        if external_call["usdm_abi_version", c_int]() != 3:
+        if external_call["usdm_abi_version", c_int]() != 4:
             raise UsdError(.incompatible, "OpenUSD bridge ABI mismatch")
         var f = _c_bytes(filename)
         var mask = _StringsOwner(population_mask)
@@ -997,11 +997,12 @@ struct Stage(Movable):
         return self._text(3, path, name, time)
 
     def up_axis(self) raises UsdError -> String:
-        """Composed up axis: `Y` or `Z`."""
+        """Up axis `Y` or `Z` of the root or session layer; sublayers do not count.
+        """
         return self._text(4)
 
     def meters_per_unit(self) raises UsdError -> Float64:
-        """Length unit in meters; 0.01 if unauthored."""
+        """Length unit in meters; 0.01 if the root and session layer have none."""
         var value = List[Float64](length=1, fill=0)
         _check(
             Int64(

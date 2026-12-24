@@ -32,6 +32,7 @@ struct PhysicsIssueRecord {
 struct ParsedPhysicsOwner {
     std::vector<ParsedPhysicsRecord> records;
     std::optional<std::vector<PhysicsIssueRecord>> issues;
+    std::vector<SdfPath> roots, excluded;
 };
 ParsedPhysicsOwner &parsed_physics(uint64_t h) {
     require(h, "Physics snapshot is closed");
@@ -245,18 +246,31 @@ void append_records(ParsedPhysicsOwner &o, const char *kind, TfSpan<const SdfPat
 // unless an excluded prim lies in between.
 template <class Paths> Paths distinct_roots(const Paths &include, const Paths &exclude) {
     const SdfPathSet excluded(exclude.begin(), exclude.end());
+    const SdfPathSet included(include.begin(), include.end());
+    SdfPathSet seen;
     Paths result;
     for (auto i = include.begin(); i != include.end(); ++i) {
-        bool covered = std::find(include.begin(), i, *i) != i;
+        bool covered = !seen.insert(*i).second;
         for (auto path = *i; !covered && !path.IsAbsoluteRootPath() && !excluded.count(path);) {
             path = path.GetParentPath();
-            covered = !excluded.count(path) &&
-                      std::find(include.begin(), include.end(), path) != include.end();
+            covered = !excluded.count(path) && included.count(path);
         }
         if (!covered)
             result.push_back(*i);
     }
     return result;
+}
+// Prototypes may be overs or classes, which regular traversal leaves out.
+bool regular_prim(const UsdPrim &p) { return UsdPrimDefaultPredicate(p); }
+bool has_physics(const UsdPrim &root) {
+    const auto filter = regular_prim(root)
+                            ? UsdTraverseInstanceProxies()
+                            : UsdTraverseInstanceProxies(UsdPrimIsActive && UsdPrimIsLoaded);
+    for (const auto &p : UsdPrimRange(root, filter))
+        if (p.HasAPI<UsdPhysicsRigidBodyAPI>() || p.HasAPI<UsdPhysicsCollisionAPI>() ||
+            p.IsA<UsdPhysicsJoint>())
+            return true;
+    return false;
 }
 // The SDK parser replaces or ignores some input without a diagnostic. Compare the
 // composed opinions it read at default time with what it accepts. Errors mark
@@ -264,9 +278,8 @@ template <class Paths> Paths distinct_roots(const Paths &include, const Paths &e
 class PhysicsIssueScan {
   public:
     using Issues = std::vector<PhysicsIssueRecord>;
-    PhysicsIssueScan(const std::vector<ParsedPhysicsRecord> &records,
-                     const UsdStageRefPtr &stage)
-        : records(records), stage(stage) {}
+    PhysicsIssueScan(const ParsedPhysicsOwner &snapshot, const UsdStageRefPtr &stage)
+        : snapshot(snapshot), records(snapshot.records), stage(stage) {}
     Issues run() const {
         std::vector<Issues> found(records.size());
         std::vector<SdfPathVector> posed(records.size());
@@ -276,6 +289,7 @@ class PhysicsIssueScan {
         for (auto &items : found)
             std::move(items.begin(), items.end(), std::back_inserter(result));
         check_orientations(posed, result);
+        check_instancers(result);
         auto less = [](const auto &a, const auto &b) { return a.key() < b.key(); };
         std::sort(result.begin(), result.end(), less);
         // Overlapping roots and prims with several roles are visited repeatedly.
@@ -300,6 +314,52 @@ class PhysicsIssueScan {
     }
     template <class Q> static bool is_zero(const Q &q) {
         return q.GetLength() < GF_MIN_VECTOR_LENGTH;
+    }
+    // Prototypes outside of any instancer are ordinary prims for the parser.
+    bool parsed_in_place(const UsdPrim &prototype, const std::set<SdfPath> &excluded) const {
+        if (!regular_prim(prototype))
+            return false;
+        for (auto p = prototype; p; p = p.GetParent()) {
+            if (p.IsA<UsdGeomPointInstancer>() || excluded.count(p.GetPath()))
+                return false;
+            if (std::find(snapshot.roots.begin(), snapshot.roots.end(), p.GetPath()) !=
+                snapshot.roots.end())
+                return true;
+        }
+        return false;
+    }
+    // The parser prunes point instancers with everything below them.
+    void check_instancers(Issues &out) const {
+        const std::set<SdfPath> excluded(snapshot.excluded.begin(), snapshot.excluded.end());
+        for (const auto &root : snapshot.roots) {
+            UsdPrimRange range(stage->GetPrimAtPath(root), UsdTraverseInstanceProxies());
+            for (auto i = range.begin(); i != range.end(); ++i) {
+                if (excluded.count(i->GetPath())) {
+                    i.PruneChildren();
+                    continue;
+                }
+                const auto instancer = UsdGeomPointInstancer(*i);
+                if (!instancer)
+                    continue;
+                i.PruneChildren();
+                SdfPathVector prototypes;
+                instancer.GetPrototypesRel().GetForwardedTargets(&prototypes);
+                for (const auto &path : prototypes) {
+                    const auto prototype = stage->GetPrimAtPath(path);
+                    if (!prototype || !has_physics(prototype))
+                        continue;
+                    if (parsed_in_place(prototype, excluded))
+                        add(out, *i, UsdGeomTokens->prototypes, "error", "parsed_prototype",
+                            "Prototype <" + path.GetString() +
+                                "> was parsed as an object of its own; exclude it and read the "
+                                "instances with InstancedPhysics");
+                    else
+                        add(out, *i, UsdGeomTokens->prototypes, "error", "skipped_instancer",
+                            "Physics of prototype <" + path.GetString() +
+                                "> was skipped; read it with InstancedPhysics");
+                }
+            }
+        }
     }
     void check(const ParsedPhysicsRecord &r, Issues &out, SdfPathVector &posed) const {
         auto prim = stage->GetPrimAtPath(SdfPath(r.path));
@@ -539,6 +599,7 @@ class PhysicsIssueScan {
                 add_zero(out, prim, op.GetName());
         }
     }
+    const ParsedPhysicsOwner &snapshot;
     const std::vector<ParsedPhysicsRecord> &records;
     const UsdStageRefPtr &stage;
 };
@@ -592,6 +653,8 @@ USDM_API uint64_t usdm_parsed_physics_open(uint64_t h, uint64_t roots, uint64_t 
         require(UsdPhysicsLoadStageFromPrimRange(stage, include, report, VtValue(),
                                                  exclude.empty() ? nullptr : &exclude),
                 "USD physics parsing failed", ErrorKind::Sdk);
+        result->roots = include;
+        result->excluded = exclude;
         std::sort(result->records.begin(), result->records.end(), [](const auto &a, const auto &b) {
             return std::tie(a.path, a.kind) < std::tie(b.path, b.kind);
         });
@@ -613,7 +676,7 @@ USDM_API int32_t usdm_parsed_physics_check(uint64_t h, uint64_t stage) noexcept 
     return protect(
         [&] {
             auto &snapshot = parsed_physics(h);
-            snapshot.issues = PhysicsIssueScan(snapshot.records, owner(stage).stage).run();
+            snapshot.issues = PhysicsIssueScan(snapshot, owner(stage).stage).run();
             return 0;
         },
         -1);

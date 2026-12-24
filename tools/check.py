@@ -24,6 +24,7 @@ from maturity_checks import check as check_maturity
 from physics_snapshot_check import check as check_physics_snapshot
 from scene_batch_corpus_check import compare_mesh
 from pxr import Usd, UsdGeom
+from simulation_check import check as check_simulation
 from spline_check import check as check_splines
 from value_checks import check_graphics, check_values
 
@@ -104,6 +105,8 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
         i32,
         i32,
         i32,
+        i32,
+        text,
     ]
     lib.usdm_mesh_batch_open.restype = handle
     lib.usdm_mesh_batch_info.argtypes = [handle, ctypes.POINTER(handle), i64]
@@ -111,6 +114,26 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
     lib.usdm_mesh_batch_close.argtypes = [handle]
     lib.usdm_mesh_batch_close.restype = None
     lib.usdm_error_kind.restype = i32
+    data, number = ctypes.c_void_p, ctypes.c_double
+    lib.usdm_strings_new.argtypes = []
+    lib.usdm_strings_new.restype = handle
+    lib.usdm_strings_append.argtypes = [handle, text]
+    lib.usdm_strings_close.argtypes = [handle]
+    lib.usdm_strings_close.restype = None
+    lib.usdm_pose_writer_open.argtypes = [handle, handle, number, i32]
+    lib.usdm_pose_writer_open.restype = handle
+    lib.usdm_pose_writer_close.argtypes = [handle]
+    lib.usdm_pose_writer_close.restype = None
+    lib.usdm_pose_writer_write.argtypes = [
+        handle, handle, data, i64, data, i64, i32, number, i32
+    ]
+    lib.usdm_column_writer_open.argtypes = [handle, handle, text, text]
+    lib.usdm_column_writer_open.restype = handle
+    lib.usdm_column_writer_close.argtypes = [handle]
+    lib.usdm_column_writer_close.restype = None
+    lib.usdm_column_writer_write.argtypes = [
+        handle, handle, data, i64, handle, number, i32
+    ]
     stage = lib.usdm_stage_open(str(fixture).encode(), 0)
     assert stage
     try:
@@ -138,17 +161,37 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
             assert ctypes.c_float.from_address(address).value == 0
         finally:
             lib.usdm_mesh_close(snapshot)
-        batch = lib.usdm_mesh_batch_open(stage, b"/", 0, 1, 1, 1, 0)
+        batch = lib.usdm_mesh_batch_open(stage, b"/", 0, 1, 1, 1, 0, 1, b"")
         assert batch
         try:
-            metadata = (handle * 26)(*([123] * 26))
-            assert lib.usdm_mesh_batch_info(batch, metadata, 25) == -1
-            assert list(metadata) == [123] * 26
-            assert lib.usdm_mesh_batch_info(batch, None, 26) == -1
-            assert lib.usdm_mesh_batch_info(batch, metadata, 26) == 0
+            metadata = (handle * 34)(*([123] * 34))
+            assert lib.usdm_mesh_batch_info(batch, metadata, 33) == -1
+            assert list(metadata) == [123] * 34
+            assert lib.usdm_mesh_batch_info(batch, None, 34) == -1
+            assert lib.usdm_mesh_batch_info(batch, metadata, 34) == 0
             assert metadata[1] == 9 and metadata[3] == 1 and metadata[5] == 3
         finally:
             lib.usdm_mesh_batch_close(batch)
+        paths = lib.usdm_strings_new()
+        assert lib.usdm_strings_append(paths, b"/World/Robot") == 0
+        poses = lib.usdm_pose_writer_open(stage, paths, 0, 1)
+        column = lib.usdm_column_writer_open(stage, paths, b"speed", b"float3")
+        lib.usdm_strings_close(paths)
+        assert poses and column
+        try:
+            numbers = (ctypes.c_float * 4)(1, 0, 0, 0)
+            write_poses, write_column = lib.usdm_pose_writer_write, lib.usdm_column_writer_write
+            for position, count in ((numbers, 2), (numbers, -1), (None, 3)):
+                assert write_poses(poses, stage, position, count, numbers, 4, 0, 0, 1) == -1
+                assert write_column(column, stage, position, count, 7, 0, 1) == -1
+                assert lib.usdm_error_kind() == 1
+            assert write_poses(poses, 0, numbers, 3, numbers, 4, 0, 0, 1) == -1
+            # Kind 7 is Float32; another one must not be reinterpreted.
+            assert write_column(column, stage, numbers, 3, 8, 0, 1) == -1
+            assert lib.usdm_error_kind() == 3
+        finally:
+            lib.usdm_pose_writer_close(poses)
+            lib.usdm_column_writer_close(column)
     finally:
         lib.usdm_stage_close(stage)
     invalid = directory / "invalid.usda"
@@ -361,6 +404,9 @@ def main() -> None:
             ],
             check=True,
         )
+        simulation_report = check_simulation(
+            directory, require_compile, ROOT, packages
+        )
         graphics_report = check_graphics(directory, require_compile, ROOT, packages)
         information_report = check_information(
             directory, require_compile, ROOT, packages
@@ -378,6 +424,7 @@ def main() -> None:
         "api_coverage": coverage_report,
         "typed_values": value_report,
         "physics_snapshot": physics_snapshot_report,
+        "simulation": simulation_report,
         "graphics": graphics_report,
         "general_information": information_report,
         "scene_expansion": expansion_report,

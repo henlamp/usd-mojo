@@ -394,7 +394,14 @@ USDM_API int32_t usdm_meta_write(uint64_t h, const char *path, const char *name,
         const auto *field = SdfSchema::GetInstance().GetFieldDefinition(TfToken(key));
         if (!clear && !*dict && field && !field->GetFallbackValue().IsEmpty() &&
             field->GetFallbackValue().GetType() != value.GetType()) {
+            const auto given = value;
             value = VtValue::CastToTypeOf(value, field->GetFallbackValue());
+            // Casts to integers and booleans truncate; only accept exact numbers.
+            const bool integral = value.IsHolding<bool>() || value.IsHolding<int>() ||
+                                  value.IsHolding<unsigned int>() || value.IsHolding<int64_t>() ||
+                                  value.IsHolding<uint64_t>();
+            if (integral && VtValue::CastToTypeOf(value, given) != given)
+                value = VtValue();
             require(!value.IsEmpty(), std::string("Metadata has another type: ") + key,
                     ErrorKind::TypeMismatch);
         }

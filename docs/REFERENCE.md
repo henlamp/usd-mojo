@@ -262,6 +262,67 @@ Clip dictionaries preserve explicit and template clip-set definitions.
 - `clear_clip_set(stage: Stage, path: String, name: String = "default")`  
   Remove one clip set opinion from the edit target.
 
+## `usd_mojo.columns`
+
+One attribute of many prims as a packed array, also for vendor schemas.
+
+Vendor data such as `physxJoint:maxJointVelocity` needs no registered schema. Find
+the prims with `find_prims`, see what they author with `property_names`, then read
+and write whole columns.
+
+- `find_prims(stage: Stage, root: String = "/", *, type_name: String = "", schema: String = "", property: String = "", include_instance_proxies: Bool = False) -> List[String]`  
+  Paths below `root` that meet every given criterion, in traversal order.
+
+  `type_name` includes derived types if the SDK knows it, and compares the name otherwise. `schema` is an applied API schema, registered or not; without an instance name it matches every instance. `property` is an authored property, or a namespace if it ends with a colon, as in `physxJoint:`.
+- `property_names(stage: Stage, paths: List[String], namespace: String = "") -> List[String]`  
+  Sorted names of all properties that these prims author.
+
+  `namespace`, for example `physxJoint:`, limits the names. Compare the result with the names an importer understands, so that it can report the others.
+
+### `AttributeColumn`
+
+Resolved values of one attribute for ordered prims, in owned storage.
+
+There is one row per path. `states` tells an authored value from a schema
+fallback and a missing one; a missing number is NaN, or 0 for integers and
+booleans. `type_name` is the expected USD type and another one raises
+`type_mismatch`, so a column has one component type. With an array type a row
+has any number of elements. The type `rel` reads relationship targets.
+
+Fields: `type_name: String`
+
+- `AttributeColumn(stage: Stage, paths: List[String], name: String, type_name: String, time: TimeCode = .default)`
+- `AttributeColumn.states() -> ImmSpan[Int32, origin_of(self)]`  
+  Per row 0 for no value, 1 for a schema fallback, 2 for an authored value.
+
+  A blocked attribute has no value. An empty array is a value.
+- `AttributeColumn.offsets() -> ImmSpan[Int64, origin_of(self)]`  
+  Row boundaries counted in elements, one more than there are rows.
+- `AttributeColumn.components_per_element() -> Int`  
+  Width of one element, for example 3 for `float3`.
+- `AttributeColumn.view[dtype: DType]() -> ImmSpan[Scalar[dtype], origin_of(self)]`  
+  Borrow the packed components; `dtype` must match the USD type.
+
+  Booleans are UInt8. Quaternions are ordered WXYZ.
+- `AttributeColumn.texts() -> List[String]`  
+  Elements of a text, token, asset or `rel` column; a missing text is empty.
+
+### `ColumnWriter`
+
+Write one numeric attribute of ordered prims again and again.
+
+For state that changes every step, such as `physics:velocity` or
+`state:angular:physics:position`. Paths and types are checked once; every
+`write` then authors all rows as one change into the stage's edit target.
+Missing attributes are created. The API schema that owns the attribute has to
+be applied separately.
+
+- `ColumnWriter(stage: Stage, paths: List[String], name: String, type_name: String)`
+- `ColumnWriter.write[dtype: DType](stage: Stage, values: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+  Author packed components, row by row; `dtype` must match the USD type.
+
+  The first write to an edit target raises if a stronger opinion hides a value. Default values have no effect at time codes if there are samples.
+
 ## `usd_mojo.composition`
 
 Explicit SDK working sets, layer muting and composition provenance.
@@ -519,6 +580,54 @@ How primvar values map to the geometry.
 
 Fields: `interpolation: String`, `element_size: Int`, `unauthored_values_index: Int`
 
+## `usd_mojo.instanced_physics`
+
+Physics of point instancers, which the SDK parser skips.
+
+### `InstancedPhysics`
+
+Rigid bodies and static shapes of every active instance in the world.
+
+`physics` holds the parsed prototypes, including their joints, articulations
+and materials. A row is one body, or one shape without a body, of one
+instance: `descriptors` names its entry in `physics`. A shape that belongs to
+a body of its prototype has no row, and joints apply within an instance.
+
+`inactiveIds` and `invisibleIds` remove instances. Physics in an instancer
+inside a prototype raises `unsupported`.
+
+Fields: `physics: PhysicsSnapshot`
+
+- `InstancedPhysics(stage: Stage, path: String, time: TimeCode = .default, *, check_issues: Bool = False)`
+- `InstancedPhysics.descriptors() -> ImmSpan[Int32, origin_of(self)]`  
+  Index per row into `physics.descriptors()`.
+- `InstancedPhysics.instances() -> ImmSpan[Int32, origin_of(self)]`  
+  Instance index per row, as in `protoIndices`.
+- `InstancedPhysics.is_body() -> ImmSpan[Int32, origin_of(self)]`  
+  1 per row for a rigid body, 0 for a shape without a body.
+- `InstancedPhysics.ids() -> ImmSpan[Int64, origin_of(self)]`  
+  Authored `ids` entry per row, or the instance index without `ids`.
+- `InstancedPhysics.transforms() -> ImmSpan[Float64, origin_of(self)]`  
+  Packed USD row-vector world transform per row.
+- `InstancedPhysics.positions() -> ImmSpan[Float64, origin_of(self)]`  
+  World position XYZ per row in stage units.
+- `InstancedPhysics.orientations() -> ImmSpan[Float64, origin_of(self)]`  
+  World orientation WXYZ per row.
+- `InstancedPhysics.scales() -> ImmSpan[Float64, origin_of(self)]`  
+  World scale XYZ per row, including the scale of the instance.
+
+  The descriptor's `scale` and shape offsets describe the prototype. Divide by that scale to get the additional factor of the instance.
+- `InstancedPhysics.linear_velocities() -> ImmSpan[Float32, origin_of(self)]`  
+  World velocity XYZ per row from the instancer, or NaN.
+
+  Includes the part that the angular velocity causes at the body's position.
+- `InstancedPhysics.angular_velocities() -> ImmSpan[Float32, origin_of(self)]`  
+  World angular velocity XYZ per row in degrees per second, or NaN.
+- `InstancedPhysics.write[dtype: DType](stage: Stage, positions: ImmSpan[Scalar[dtype], _], orientations: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+  Author new world poses, XYZ and WXYZ per row, into the instancer.
+
+  Rows of static shapes are ignored and instances without a row keep their pose. Orientations go to `orientationsf`, which USD prefers over the half precision `orientations`; existing values are copied there. An instance stores one pose, so a prototype with several bodies raises `unsupported`. Authored velocities and accelerations are blocked at `time`, since USD would apply them to the new poses. The views keep the captured state.
+
 ## `usd_mojo.layers`
 
 Owned SDK layers and explicit edit targets; no implicit layer flattening.
@@ -692,7 +801,8 @@ Face indices are local to each geometry. Parallel extraction is opt-in and
 uses the SDK's read-only work scheduler; callers must not mutate the stage
 or its shared layers during capture.
 
-- `MeshBatch(stage: Stage, root: String = "/", time: TimeCode = .default, *, include_instance_proxies: Bool = True, parallel: Bool = False, include_surface_data: Bool = False)`
+- `MeshBatch(stage: Stage, root: String = "/", time: TimeCode = .default, *, include_instance_proxies: Bool = True, parallel: Bool = False, include_surface_data: Bool = False, include_materials: Bool = False, material_purpose: String = "")`  
+  `material_purpose` is empty for all purposes, `preview`, `full` or `physics`.
 - `MeshBatch.paths() -> List[String]`  
   Mesh instance paths in traversal order.
 - `MeshBatch.sources() -> List[String]`  
@@ -727,6 +837,20 @@ or its shared layers during capture.
   One interpolation per surface record; empty when absent.
 - `MeshBatch.uv_interpolations() -> List[String]`  
   One interpolation per surface record; empty when absent.
+- `MeshBatch.materials() -> List[String]`  
+  Bound material paths; their order defines the material index.
+
+  Instances of a prototype share its material, under the path of the first. This and the other material views are empty without `include_materials`.
+- `MeshBatch.mesh_materials() -> ImmSpan[Int32, origin_of(self)]`  
+  Material index per instance path for the whole mesh, or -1.
+- `MeshBatch.face_records() -> ImmSpan[Int32, origin_of(self)]`  
+  Face material record per instance path, or -1 if the mesh has no material subsets and `mesh_materials` covers every face.
+- `MeshBatch.face_materials() -> ImmSpan[Int32, origin_of(self)]`  
+  Material index or -1 for every face of each record.
+
+  Faces outside all subsets have the material of the mesh. If subsets overlap, the first one counts.
+- `MeshBatch.face_material_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+  Face material record boundaries counted in faces.
 
 ## `usd_mojo.metadata`
 
@@ -938,7 +1062,8 @@ Authored input that the SDK parser replaced or ignored silently.
 
 An `error` marks a descriptor that contradicts the input: `unknown_axis`,
 `missing_joint_target`, `multiple_joint_targets`, `one_sided_limit`,
-`unknown_drive_type`, `ignored_material` or `negative_gravity`. A `warning` marks input without effect:
+`unknown_drive_type`, `ignored_material`, `negative_gravity`,
+`skipped_instancer` or `parsed_prototype`. A `warning` marks input without effect:
 `zero_quaternion` or `ignored_joint_api`.
 
 Fields: `path: String`, `property: String`, `severity: String`, `code: String`, `message: String`
@@ -975,6 +1100,80 @@ no physics simulation or mass derivation is performed.
   Read an owned typed field without accessing the original stage.
 - `PhysicsSnapshot.links(index: Int, name: String) -> List[String]`  
   Read resolved prim paths for a relationship group.
+
+## `usd_mojo.poses`
+
+World poses written back to a stage, live or as a recording.
+
+### `PoseWriter`
+
+Write world poses of ordered prims, one call per simulation step.
+
+A pose is the position and rotation that `PhysicsSnapshot` and
+`ArticulationSnapshot` report for a body. The writer converts it to the local
+transform, also below moving or scaled ancestors and for nested bodies, and
+keeps the scale the prim had when the writer was created.
+
+It authors its own operations `xformOp:translate:usd_mojo` and
+`xformOp:orient:usd_mojo` and a new `xformOpOrder` in the edit target. The
+earlier operations stay in the file without effect; use another layer as edit
+target to keep their order too. With time codes this
+records an animation whose rotations are interpolated correctly.
+
+- `PoseWriter(stage: Stage, paths: List[String], time: TimeCode = .default)`  
+  Read scales and ancestors at `time`, without editing the stage.
+- `PoseWriter.write[dtype: DType](stage: Stage, positions: ImmSpan[Scalar[dtype], _], orientations: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+  Author XYZ and WXYZ per prim in stage units as one change.
+
+  `dtype` is Float32 or Float64. Orientations are normalized. Invalid numbers raise before any edit. The first write to an edit target raises if a stronger opinion hides the pose. Default poses have no effect at time codes if the writer's operations have samples. The first sample also authors the unchanged default pose, which `PhysicsSnapshot` reads.
+
+## `usd_mojo.rendering`
+
+Lights and render products as a renderer or a sensor needs them.
+
+- `read_light(stage: Stage, path: String, time: TimeCode = .default) -> LightData`  
+  Read any prim with `LightAPI`; find them with `find_prims(stage, schema="LightAPI")`.
+
+  Connected inputs give their own value, not that of the source. Light linking is in the collections `lightLink` and `shadowLink`; see `collection_members`.
+- `read_render_product(stage: Stage, path: String, time: TimeCode = .default) -> RenderProductData`  
+  Read one `RenderProduct` by itself, as simulators author them per sensor.
+
+  Renderer settings of a vendor, such as `omni:rtx:`, are ordinary attributes; see `property_names` and `AttributeColumn`.
+- `read_render_settings(stage: Stage, path: String) -> List[RenderProductData]`  
+  Products that a `RenderSettings` prim lists, resolved by the SDK.
+
+  A product takes over every value that it does not author itself from the settings.
+
+### `LightData`
+
+Resolved inputs of one light; a number its type does not have is NaN.
+
+`emission` is color times intensity times two to the power of exposure, tinted
+by the color temperature if that is enabled. It does not contain `diffuse`,
+`specular` and the division by the area that `normalize` requests.
+`world_transform` is a row-major matrix; lights shine along their local -Z.
+
+`ignored_inputs` lists old names such as `intensity` whose `inputs:` successor
+has no value. The SDK ignores them, so the light uses defaults here.
+
+Fields: `type_name: String`, `world_transform: List[Float64]`, `color: Vector3`, `emission: Vector3`, `intensity: Float64`, `exposure: Float64`, `enable_color_temperature: Bool`, `color_temperature: Float64`, `diffuse: Float64`, `specular: Float64`, `normalize: Bool`, `radius: Float64`, `length: Float64`, `width: Float64`, `height: Float64`, `angle: Float64`, `treat_as_point: Bool`, `treat_as_line: Bool`, `cone_angle: Float64`, `cone_softness: Float64`, `focus: Float64`, `casts_shadow: Bool`, `texture: AssetPathData`, `texture_format: String`, `ies_profile: AssetPathData`, `ignored_inputs: List[String]`
+
+### `RenderVarData`
+
+One output of a render product, for example `distance_to_camera`.
+
+Fields: `path: String`, `data_type: String`, `source_name: String`, `source_type: String`
+
+### `RenderProductData`
+
+Image size, camera and outputs of one render product.
+
+`pixel_aspect_ratio` and the apertures already follow
+`aspect_ratio_conform_policy`; use these apertures instead of the camera's.
+They are 0 if `camera` names no camera prim. `data_window` is minimum XY and
+maximum XY relative to the image.
+
+Fields: `path: String`, `camera: String`, `product_type: String`, `product_name: String`, `width: Int`, `height: Int`, `pixel_aspect_ratio: Float64`, `aspect_ratio_conform_policy: String`, `horizontal_aperture: Float64`, `vertical_aperture: Float64`, `data_window: List[Float64]`, `disable_motion_blur: Bool`, `disable_depth_of_field: Bool`, `variables: List[RenderVarData]`
 
 ## `usd_mojo.resolver`
 
@@ -1425,9 +1624,9 @@ Operations author into the current edit target; edit_root() restores root.
 - `Stage.read_text(path: String, name: String, time: TimeCode = .default) -> String`  
   Read a string or token value; unsupported types raise an error.
 - `Stage.up_axis() -> String`  
-  Composed up axis: `Y` or `Z`.
+  Up axis `Y` or `Z` of the root or session layer; sublayers do not count.
 - `Stage.meters_per_unit() -> Float64`  
-  Length unit in meters; 0.01 if unauthored.
+  Length unit in meters; 0.01 if the root and session layer have none.
 - `Stage.read_float(path: String, name: String, time: TimeCode = .default) -> Float64`  
   Read a float or double attribute, retaining Float64 precision.
 - `Stage.time_codes_per_second() -> Float64`  

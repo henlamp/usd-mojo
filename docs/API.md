@@ -151,7 +151,7 @@ Packaging retains empty asset-array slots, including metadata and time samples.
 
 ### Physics
 
-Four ways to read physics differ in what they return:
+These ways to read physics differ in what they return:
 
 | Use | For |
 | --- | --- |
@@ -159,6 +159,8 @@ Four ways to read physics differ in what they return:
 | `read_joint`, `read_body`, `read_collision`, ... | Inspecting or editing single prims. Returns what is authored, at any time code. |
 | `SchemaSnapshot`, `SchemaBatch` | Properties that no typed reader covers, such as plugin schemas. Fallbacks included, nothing interpreted. |
 | `physics_inventory` | Finding out what a scene contains, without its values. |
+| `AttributeColumn` | One attribute of many prims as an array, such as `physxJoint:maxJointVelocity`. Needs no registered schema. |
+| `InstancedPhysics` | Bodies and shapes of a `PointInstancer`, which the SDK parser skips. |
 
 `examples/robot_scene.mojo` authors a small robot with joints, drives and materials
 and reads it back.
@@ -197,6 +199,8 @@ Errors mark descriptors that contradict the input, warnings mark input without e
 | `unknown_drive_type` | error | Force drive |
 | `ignored_material` | error | No material: the parser skips bound and inherited materials if the collider or mesh subset has no `MaterialBindingAPI`; `read_material` resolves them |
 | `negative_gravity` | error | Literal negative magnitude instead of earth gravity; `resolve_physics_scene` resolves it |
+| `skipped_instancer` | error | Nothing: the parser skips a `PointInstancer` and everything below it; `InstancedPhysics` reads it |
+| `parsed_prototype` | error | A single object where the prototype stands, because it lies outside the instancer; exclude its path and use `InstancedPhysics` for the instances |
 | `zero_quaternion` | warning | No rotation |
 | `ignored_joint_api` | warning | Limit or drive instance that the joint type does not read |
 
@@ -210,6 +214,88 @@ separate spherical cone limits. The world endpoint is −1, not a rigid body row
 Static colliders and disabled bodies count as the world. Loop joints with
 `physics:excludeFromArticulation` are listed but never appear in `parent_joints`.
 Mass values are not derived by a solver.
+
+`InstancedPhysics(stage, path, time)` parses the prototypes of a `PointInstancer`
+once, in `physics`, and places them per instance. A row is a rigid body, or a
+shape without a body, of one active instance: `descriptors()` indexes
+`physics.descriptors()`, `instances()` and `ids()` name the instance, and
+`transforms`, `positions`, `orientations`, `scales` and the velocities are in world
+space. Prototypes that are `over` or `class` prims and physics in nested instancers
+raise `unsupported`.
+
+### Vendor attributes
+
+USD files for simulators carry data in schemas that OpenUSD does not know, such as
+`physxJoint:`, `physxArticulation:`, `isaac:` or `newton:`. usd-mojo delivers these
+values as authored; what they mean is up to the solver that imports them.
+
+```mojo
+var joints = find_prims(stage, property="physxJoint:")
+var names = property_names(stage, joints, "physxJoint:")
+var speed = AttributeColumn(
+    stage, joints, "physxJoint:maxJointVelocity", "float"
+)
+var values = speed.view[DType.float32]()   # NaN where nothing is set
+var states = speed.states()                # 0 missing, 1 fallback, 2 authored
+```
+
+`find_prims` selects by type, applied schema, authored property or namespace.
+Compare `property_names` with the names the importer understands to report the
+rest instead of dropping it. A column is strict about its type: a prim that authors
+another type raises `type_mismatch` with its path. Array types give rows of
+different length, bounded by `offsets()`; the type `rel` gives relationship targets,
+such as `isaac:physics:robotJoints`. Sensors work the same way:
+`find_prims(stage, type_name="IsaacImuSensor")`, then a column per attribute.
+
+### Writing simulation state
+
+`PoseWriter` and `ColumnWriter` resolve paths once and then write all rows per call:
+
+```mojo
+var poses = PoseWriter(stage, bodies)
+var angles = ColumnWriter(
+    stage, joints, "state:angular:physics:position", "float"
+)
+for step in range(steps):
+    # positions XYZ, orientations WXYZ, in world space and stage units
+    poses.write(stage, positions, orientations, TimeCode.at(Float64(step)))
+    angles.write(stage, positions_in_degrees, TimeCode.at(Float64(step)))
+```
+
+With `TimeCode.at` this records an animation, without a time it updates the live
+state. `examples/simulate.mojo` runs such a loop from the parsed scene to a recording
+in a separate layer. Edits go to the stage's edit target; a session layer or a separate sublayer
+keeps the scene file unchanged. Poses are what `PhysicsSnapshot` reports, so they
+can be written back unchanged. `PoseWriter` replaces `xformOpOrder` by its own
+operations `xformOp:translate:usd_mojo` and `xformOp:orient:usd_mojo` and keeps the
+scale and shear of the first capture as a separate operation. The
+earlier operations stay in the file, but their order is only kept if the edit target
+is another layer.
+
+The first sample also authors the unchanged default pose, so that the recorded layer
+does not move the prims at the default time. USD takes `upAxis`, `metersPerUnit`,
+`kilogramsPerUnit` and the time range from the root layer only: copy them when a
+recording becomes the root layer above the scene.
+
+Prims inside instances cannot be written. If a stronger layer hides the result, the
+first write raises; edits made until then remain. Poses of a `PointInstancer` are
+written with `InstancedPhysics.write`, into `positions` and `orientationsf`. It blocks
+`velocities`, `accelerations` and `angularVelocities` at that time, because USD would
+move the instances by the old velocities instead of towards the next pose. Default
+values have no effect at time codes if there are samples.
+
+### Lights and render products
+
+`read_light` resolves any light and computes `emission` from color, intensity,
+exposure and color temperature. Files from before OpenUSD 21.02, including many
+published simulator assets, author `intensity` instead of `inputs:intensity`. The SDK
+ignores these names, so such a light has default values; `ignored_inputs` lists them.
+
+`read_render_product` gives the image size, the outputs and the aperture after the
+aspect ratio policy, for the camera that `read_camera` describes. Simulators
+author one `RenderProduct` per camera sensor. `read_render_settings` resolves the
+products of a `RenderSettings` prim together with the values they inherit from it.
+Neither renders an image.
 
 ### Catalogs and splines
 
@@ -246,7 +332,11 @@ to geometry sources; offset arrays count elements, not scalar components.
 `include_surface_data=True` adds flattened resolved normals and `st` UVs, including
 inherited constant primvars. `surface_indices()` maps each instance to its surface
 record in the normal/UV offset and interpolation arrays; geometry still shares
-prototype topology even when inherited surface values differ. Half and Double vectors narrow to
+prototype topology even when inherited surface values differ.
+`include_materials=True` adds the bound materials: `mesh_materials()` holds an index into
+`materials()` per instance. A mesh with material subsets also has a record in
+`face_records()`, which bounds one index per face in `face_materials()`; without
+subsets the record is −1. Instances share a record if their materials are the same. Half and Double vectors narrow to
 Float32 with finite/range checks; blocked values are absent. `parallel=True` opts into SDK
 read-only mesh extraction. Borrowed spans cannot outlive their owner.
 `Stage.bake_mesh(path, level, time)` uses uniform OpenSubdiv refinement (levels

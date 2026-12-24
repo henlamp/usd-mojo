@@ -17,6 +17,42 @@ struct AttributeEditOwner {
     SdfAttributeSpecHandle authored;
 };
 struct BatchOwner { std::vector<AttributeEditOwner> edits; };
+// Resolve and check where the edit target stores an attribute, without editing.
+void bind_attribute(AttributeEditOwner &edit, const UsdPrim &p, const UsdEditTarget &target,
+                    const SdfLayerHandle &layer) {
+    require(!p.IsInstanceProxy() && !p.IsInPrototype(), "Cannot batch-author instance/prototype properties");
+    edit.spec_path = target.MapToSpecPath(edit.scene_path.AppendProperty(edit.name));
+    require(!edit.spec_path.IsEmpty(), "Attribute is outside the edit target mapping");
+    auto property = p.GetProperty(edit.name);
+    require(!property || property.Is<UsdAttribute>(), "Batch attribute conflicts with a relationship");
+    auto existing = p.GetAttribute(edit.name);
+    if (existing) {
+        require(existing.GetTypeName() == edit.type, "Existing attribute has a different USD type");
+        edit.custom = existing.IsCustom();
+        edit.variability = existing.GetVariability();
+    }
+    auto spec = layer->GetObjectAtPath(edit.spec_path);
+    require(!spec || spec->GetSpecType() == SdfSpecTypeAttribute,
+            "Edit target contains a non-attribute property spec");
+    edit.authored = layer->GetAttributeAtPath(edit.spec_path);
+    require(!edit.authored || edit.authored->GetTypeName() == edit.type, "Authored attribute has a different USD type");
+}
+// Safe inside SdfChangeBlock: only Sdf API while recomposition is deferred.
+SdfAttributeSpecHandle ensure_attribute(const AttributeEditOwner &edit, const SdfLayerHandle &layer) {
+    auto spec = edit.authored ? edit.authored : layer->GetAttributeAtPath(edit.spec_path);
+    if (!spec) {
+        auto parent = SdfCreatePrimInLayer(layer, edit.spec_path.GetParentPath());
+        require(bool(parent), "Cannot create attribute's prim spec");
+        spec = SdfAttributeSpec::New(parent, edit.name.GetString(), edit.type, edit.variability, edit.custom);
+    }
+    require(bool(spec), "Cannot create attribute spec");
+    return spec;
+}
+SdfLayerHandle editable_layer(const UsdEditTarget &target) {
+    auto layer = target.GetLayer();
+    require(layer && layer->PermissionToEdit(), "Edit target layer is not editable");
+    return layer;
+}
 BatchOwner &batch_owner(uint64_t h) {
     require(h != 0, "Attribute batch is closed");
     return *reinterpret_cast<BatchOwner *>(h);
@@ -120,8 +156,7 @@ USDM_API int32_t usdm_batch_apply(uint64_t h, uint64_t batch) noexcept {
     return protect([&] {
         auto stage = owner(h).stage;
         auto target = stage->GetEditTarget();
-        auto layer = target.GetLayer();
-        require(layer && layer->PermissionToEdit(), "Edit target layer is not editable");
+        auto layer = editable_layer(target);
         auto &edits = batch_owner(batch).edits;
         std::unordered_map<SdfPath, SdfValueTypeName, SdfPath::Hash> types;
         types.reserve(edits.size());
@@ -129,22 +164,7 @@ USDM_API int32_t usdm_batch_apply(uint64_t h, uint64_t batch) noexcept {
         for (auto &edit : edits) {
             auto p = stage->GetPrimAtPath(edit.scene_path);
             require(bool(p), "Batch prim does not exist", ErrorKind::NotFound);
-            require(!p.IsInstanceProxy() && !p.IsInPrototype(), "Cannot batch-author instance/prototype properties");
-            edit.spec_path = target.MapToSpecPath(edit.scene_path.AppendProperty(edit.name));
-            require(!edit.spec_path.IsEmpty(), "Attribute is outside the edit target mapping");
-            auto property = p.GetProperty(edit.name);
-            require(!property || property.Is<UsdAttribute>(), "Batch attribute conflicts with a relationship");
-            auto existing = p.GetAttribute(edit.name);
-            if (existing) {
-                require(existing.GetTypeName() == edit.type, "Existing attribute has a different USD type");
-                edit.custom = existing.IsCustom();
-                edit.variability = existing.GetVariability();
-            }
-            auto spec = layer->GetObjectAtPath(edit.spec_path);
-            require(!spec || spec->GetSpecType() == SdfSpecTypeAttribute,
-                    "Edit target contains a non-attribute property spec");
-            edit.authored = layer->GetAttributeAtPath(edit.spec_path);
-            require(!edit.authored || edit.authored->GetTypeName() == edit.type, "Authored attribute has a different USD type");
+            bind_attribute(edit, p, target, layer);
             auto inserted = types.emplace(edit.spec_path, edit.type);
             require(inserted.second || inserted.first->second == edit.type, "Batch contains conflicting attribute types");
         }
@@ -170,13 +190,7 @@ USDM_API int32_t usdm_batch_apply(uint64_t h, uint64_t batch) noexcept {
             SdfChangeBlock changes;
             // Only Sdf APIs are safe while stage recomposition is deferred.
             for (const auto &edit : edits) {
-                auto attribute_spec = edit.authored ? edit.authored : layer->GetAttributeAtPath(edit.spec_path);
-                if (!attribute_spec) {
-                    auto parent = SdfCreatePrimInLayer(layer, edit.spec_path.GetParentPath());
-                    require(bool(parent), "Cannot create attribute's prim spec");
-                    attribute_spec = SdfAttributeSpec::New(parent, edit.name.GetString(), edit.type, edit.variability, edit.custom);
-                }
-                require(bool(attribute_spec), "Cannot create attribute spec");
+                auto attribute_spec = ensure_attribute(edit, layer);
                 if (edit.time.IsDefault()) require(attribute_spec->SetDefaultValue(edit.value), "Cannot set attribute default");
                 else layer->SetTimeSample(edit.spec_path, edit.time.GetValue(), edit.value);
             }
