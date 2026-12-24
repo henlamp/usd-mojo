@@ -285,8 +285,8 @@ USDM_API uint64_t usdm_value_read(uint64_t h, const char *path, const char *name
     return protect_owned([&]() {
         auto a = attribute(h, path, name);
         VtValue v;
-        require(a.Get(&v, time_code(time, default_time)), "No readable USD value",
-                ErrorKind::TypeMismatch);
+        require(a.Get(&v, time_code(time, default_time)), "Attribute has no value",
+                ErrorKind::NotFound);
         auto o = std::make_unique<ValueOwner>();
         o->type = a.GetTypeName().GetAsToken().GetString();
         decode(*o, v);

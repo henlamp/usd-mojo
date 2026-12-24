@@ -28,12 +28,19 @@ def "World" (
             string primPath = "/World"
             string templateAssetPath = "./clip.###.usda"
         }
+        dictionary searched = {
+            string templateAssetPath = "walk.##.usda"
+        }
+        dictionary nested = {
+            string templateAssetPath = "tiles/clip.###.usda"
+        }
     }
     prepend variantSets = "look"
 )
 {
     asset texture = @./missing_texture.png@
     asset searched = @searched.usda@
+    asset tiles = @tiles/color.<UDIM>.png@
     asset animated.timeSamples = {
         0: @./missing_frame.png@,
         1: @./asset.usda@,

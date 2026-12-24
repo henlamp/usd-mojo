@@ -460,7 +460,11 @@ def resolve_physics_scene(
 def read_collision(
     stage: Stage, path: String, time: TimeCode = .default
 ) raises UsdError -> CollisionData:
-    """Read a collider; a prim without `PhysicsCollisionAPI` raises."""
+    """Read a collider; a prim without `PhysicsCollisionAPI` raises.
+
+    `material` is the one bound to the collider itself. Face subsets of a mesh
+    have their own; pass their paths to `read_material`.
+    """
     if not stage.has_schema(path, "PhysicsCollisionAPI"):
         raise UsdError(.type_mismatch, "Prim has no PhysicsCollisionAPI")
     var approximation = String("")

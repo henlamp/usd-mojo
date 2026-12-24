@@ -53,6 +53,15 @@ def main() raises:
     var bounds = world_bounds(stage, "/World/Cube")
     assert_equal(bounds.numbers[0], Float64(10))
     assert_equal(bounds.numbers[3], Float64(12))
+    # A tree whose file is missing leaves an instancer without its prototype.
+    var broken = Stage(String(directory, "/broken-instancer.usda"))
+    var named = False
+    try:
+        _ = world_bounds(broken, "/")
+    except e:
+        assert_equal(e.kind, UsdErrorKind.invalid_data)
+        named = "</Trees>" in e.message and "</Trees/Pine>" in e.message
+    assert_true(named)
     assert_equal(
         inherited_primvar(stage, "/World/Cube", "quality").integers[0], Int64(7)
     )

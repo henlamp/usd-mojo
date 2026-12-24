@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 henlamp
 // SPDX-License-Identifier: MIT
+#include <pxr/usd/usdGeom/subset.h>
 #include <pxr/usd/usdShade/material.h>
+#include <pxr/usd/usdShade/nodeGraph.h>
 #include <pxr/usd/usdShade/shader.h>
 #include <pxr/usd/usdShade/materialBindingAPI.h>
 
@@ -64,6 +66,27 @@ bool under_any(SdfPath path, const std::set<SdfPath> &roots) {
             break;
         path = path.GetParentPath();
     }
+    return false;
+}
+// Any purpose counts, and a mesh also consumes the materials of its subsets.
+bool uses_material(const UsdPrim &p, bool all, const std::set<SdfPath> &materials) {
+    if (!UsdGeomImageable(p) && !UsdGeomSubset(p))
+        return false;
+    if (all)
+        return true;
+    for (const auto &purpose : {UsdShadeTokens->allPurpose, UsdShadeTokens->preview,
+                                UsdShadeTokens->full, TfToken("physics")}) {
+        const auto material = UsdShadeMaterialBindingAPI(p).ComputeBoundMaterial(purpose).GetPrim();
+        // Edits below an instance are noticed at its prototype.
+        if (material && (materials.count(material.GetPath()) ||
+                         (material.IsInstanceProxy() &&
+                          materials.count(material.GetPrimInPrototype().GetPath()))))
+            return true;
+    }
+    if (UsdGeomMesh(p))
+        for (const auto &child : p.GetFilteredChildren(UsdTraverseInstanceProxies()))
+            if (UsdGeomSubset(child) && uses_material(child, false, materials))
+                return true;
     return false;
 }
 } // namespace
@@ -130,7 +153,8 @@ std::unique_ptr<StringsOwner> update_runtime(uint64_t h, uint64_t stage_handle, 
                 all_materials = true;
         }
         auto p = s.stage->GetPrimAtPath(root);
-        bool shader = bool(UsdShadeShader(p));
+        // Networks outside a material can be shared by several of them.
+        bool shader = UsdShadeShader(p) || UsdShadeNodeGraph(p);
         while (p && !p.IsPseudoRoot()) {
             if (UsdShadeMaterial(p)) {
                 materials.insert(p.GetPath());
@@ -183,10 +207,8 @@ std::unique_ptr<StringsOwner> update_runtime(uint64_t h, uint64_t stage_handle, 
                     dirty = true;
                     break;
                 }
-        if (!dirty && (all_materials || !materials.empty()) && UsdGeomImageable(p)) {
-            auto material = UsdShadeMaterialBindingAPI(p).ComputeBoundMaterial();
-            dirty = all_materials || (material && materials.count(material.GetPath()));
-        }
+        if (!dirty && (all_materials || !materials.empty()))
+            dirty = uses_material(p, all_materials, materials);
         if (dirty) {
             result->values.push_back(s.paths[i].GetString());
             updates.emplace_back(i, cache.GetLocalToWorldTransform(p));

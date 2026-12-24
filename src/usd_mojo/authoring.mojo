@@ -200,7 +200,8 @@ def block_value_at(
 ) raises UsdError:
     """Author an explicit absence of a value from this time code on.
 
-    The block holds until the next time sample; weaker opinions stay hidden.
+    The block holds until the next time sample; weaker opinions stay hidden. On
+    an attribute with a spline it hides the whole curve.
     """
     _attribute_edit(stage, path, name, 3, time)
 
@@ -283,7 +284,7 @@ def set_values(mut stage: Stage, edits: List[AttributeEdit]) raises UsdError:
 
     Prims must already exist. Input order decides repeated writes to the same
     attribute/time. Conflicting types and invalid mappings fail before edits.
-    Non-identity time mappings and timecode-valued data delegate writes to Usd
+    Non-identity time mappings, timecodes and path expressions delegate to Usd
     and can emit multiple notices; root/identity batches defer recomposition.
     This is not an undo transaction for SDK or allocation failures during writes.
     """

@@ -149,12 +149,14 @@ USDM_API int32_t usdm_batch_apply(uint64_t h, uint64_t batch) noexcept {
             require(inserted.second || inserted.first->second == edit.type, "Batch contains conflicting attribute types");
         }
         const auto &offset = target.GetMapFunction().GetTimeOffset();
-        bool needs_usd_time_mapping = offset.GetOffset() != 0 || offset.GetScale() != 1;
+        bool needs_usd_mapping = offset.GetOffset() != 0 || offset.GetScale() != 1;
         for (const auto &edit : edits)
-            needs_usd_time_mapping = needs_usd_time_mapping || edit.value.IsHolding<SdfTimeCode>() ||
-                edit.value.IsHolding<VtArray<SdfTimeCode>>();
-        if (needs_usd_time_mapping) {
-            // Usd handles both sample-time and timecode-valued data conversion.
+            needs_usd_mapping = needs_usd_mapping || edit.value.IsHolding<SdfTimeCode>() ||
+                edit.value.IsHolding<VtArray<SdfTimeCode>>() ||
+                edit.value.IsHolding<SdfPathExpression>() ||
+                edit.value.IsHolding<VtArray<SdfPathExpression>>();
+        if (needs_usd_mapping) {
+            // Usd converts sample times, timecode values and paths in expressions.
             // It must not run inside SdfChangeBlock while composition is deferred.
             for (const auto &edit : edits) {
                 auto p = stage->GetPrimAtPath(edit.scene_path);

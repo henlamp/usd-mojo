@@ -1,0 +1,87 @@
+#usda 1.0
+
+def Xform "World"
+{
+    def Mesh "All" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </World/Paint>
+    }
+
+    def Mesh "Full" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding:full = </World/Paint>
+    }
+
+    def Mesh "Physics" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding:physics = </World/Paint>
+    }
+
+    def Mesh "Shared" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </World/Connected>
+    }
+
+    def Mesh "Plain" {}
+
+    def Mesh "Parts"
+    {
+        def GeomSubset "Face" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "materialBind"
+            rel material:binding = </World/Paint>
+        }
+    }
+
+    def Material "Paint"
+    {
+        float inputs:amount = 1
+    }
+
+    def Material "Connected"
+    {
+        token outputs:surface.connect = </World/Network.outputs:surface>
+    }
+
+    def NodeGraph "Network"
+    {
+        float inputs:amount = 1
+        token outputs:surface
+    }
+
+    def "A" (
+        instanceable = true
+        prepend references = </Source>
+    ) {}
+
+    def "B" (
+        instanceable = true
+        prepend references = </Source>
+    ) {}
+}
+
+def Xform "Source"
+{
+    def Mesh "Mesh" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </Source/Paint>
+    }
+
+    def Material "Paint"
+    {
+        float inputs:amount = 1
+    }
+}

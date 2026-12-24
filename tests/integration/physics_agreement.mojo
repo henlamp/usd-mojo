@@ -17,6 +17,8 @@ from usd_mojo import (
     UsdErrorKind,
     Vector3,
     read_axis_limit,
+    MaterialData,
+    RuntimeSceneCache,
     read_body,
     read_collision,
     read_distance_joint,
@@ -221,7 +223,12 @@ def check_joint(
             )
 
 
-def check_shape(stage: Stage, mut parsed: Parsed, codes: List[String]) raises:
+def check_shape(
+    stage: Stage,
+    mut parsed: Parsed,
+    codes: List[String],
+    parts: List[String],
+) raises:
     var collision = read_collision(stage, parsed.path)
     parsed.expect("enabled", collision.enabled)
     var material = collision.material.copy()
@@ -229,9 +236,25 @@ def check_shape(stage: Stage, mut parsed: Parsed, codes: List[String]) raises:
     if has_issue(codes, parsed.path, "ignored_material"):
         assert_true(material.specified and len(links) == 0)
         return
-    assert_equal(material.specified, len(links) > 0, parsed.path)
-    if material.specified:
-        assert_equal(material.path, links[0])
+    # The parser lists the materials of face subsets before the collider's own.
+    var subsets = 0
+    for path in parts:
+        if path.startswith(parsed.path + "/"):
+            var part = read_material(stage, path)
+            # A subset can have a visual material only.
+            if part.specified:
+                assert_equal(part.path, links[subsets])
+                subsets += 1
+    # Without the binding API the collider's own is skipped. That is no issue if
+    # a subset has the same one.
+    var own = material.specified and stage.has_schema(
+        parsed.path, "MaterialBindingAPI"
+    )
+    assert_equal(Int(own), len(links) - subsets, parsed.path)
+    if own:
+        assert_equal(material.path, links[subsets])
+    elif material.specified:
+        assert_true(material.path in links, parsed.path)
     else:
         # No invented friction: a missing material has the schema's zeros.
         assert_equal(material.static_friction, 0)
@@ -258,20 +281,20 @@ def check_body(stage: Stage, mut parsed: Parsed) raises:
         parsed.expect("centerOfMass", body.mass.center_of_mass)
 
 
-def check_material(stage: Stage, mut parsed: Parsed) raises:
+def check_material(
+    stage: Stage, mut parsed: Parsed, bound: List[MaterialData]
+) raises:
     # Materials are readable through every collider that binds them.
     parsed.expect(
         "staticFriction",
         stage.read_float(parsed.path, "physics:staticFriction"),
     )
-    for path in stage.prim_paths():
-        if stage.has_schema(path, "PhysicsCollisionAPI"):
-            var material = read_material(stage, path)
-            if material.path == parsed.path:
-                parsed.expect("staticFriction", material.static_friction)
-                parsed.expect("dynamicFriction", material.dynamic_friction)
-                parsed.expect("restitution", material.restitution)
-                parsed.expect("density", material.density)
+    for material in bound:
+        if material.path == parsed.path:
+            parsed.expect("staticFriction", material.static_friction)
+            parsed.expect("dynamicFriction", material.dynamic_friction)
+            parsed.expect("restitution", material.restitution)
+            parsed.expect("density", material.density)
 
 
 def expect_row(
@@ -431,12 +454,78 @@ def is_tree(snapshot: PhysicsSnapshot, path: String) raises -> Bool:
         return False
 
 
+def expect_tree(
+    snapshot: PhysicsSnapshot,
+    path: String,
+    bodies: List[String],
+    parents: List[Int],
+    parent_joints: List[String],
+    root: String = "",
+) raises:
+    """Compare a tree by names; the SDK does not promise an order."""
+    var art = ArticulationSnapshot(snapshot, path + root)
+    var names = art.bodies()
+    var joints = art.joints()
+    assert_equal(len(names), len(bodies), path)
+    for i in range(len(bodies)):
+        var at = -1
+        for k in range(len(names)):
+            if names[k] == path + "/" + bodies[i]:
+                at = k
+        assert_true(at >= 0, bodies[i])
+        var parent = Int(art.parents()[at])
+        if parents[i] < 0:
+            assert_equal(parent, -1, bodies[i])
+        else:
+            assert_equal(names[parent], path + "/" + bodies[parents[i]])
+        var joint = Int(art.parent_joints()[at])
+        if parent_joints[i].byte_length():
+            assert_equal(joints[joint], path + "/" + parent_joints[i])
+        else:
+            assert_equal(joint, -1, path)
+
+
+def check_trees(filename: String) raises:
+    """Shapes of articulation that the SDK accepts next to a plain chain."""
+    var stage = Stage(filename)
+    var snapshot = PhysicsSnapshot(stage)
+    expect_tree(snapshot, "/Loop", ["A", "B", "C"], [-1, 0, 1], ["", "AB", "BC"])
+    expect_tree(snapshot, "/Floating", ["A", "B"], [-1, 0], ["", "AB"], "/A")
+    expect_tree(snapshot, "/Ground", ["A", "B"], [-1, 0], ["Weld", "AB"])
+    expect_tree(snapshot, "/Disabled", ["B", "C"], [-1, 0], ["AB", "BC"])
+    expect_tree(snapshot, "/Pendulum", ["A"], [-1], ["Hinge"])
+    # A nested root repeats nothing, and a missing one is an error.
+    var nested = PhysicsSnapshot(stage, ["/Loop/A", "/Loop"], List[String]())
+    var single = PhysicsSnapshot(stage, ["/Loop"], List[String]())
+    assert_equal(len(nested.descriptors()), len(single.descriptors()))
+    var rejected = False
+    try:
+        _ = PhysicsSnapshot(stage, ["/Missing"], List[String]())
+    except e:
+        rejected = True
+        assert_equal(e.kind, UsdErrorKind.not_found)
+    assert_true(rejected)
+
+
 def check_file(filename: String, mut articulations: Int) raises -> Int:
     var stage = Stage(filename)
     var snapshot = PhysicsSnapshot(stage, check_issues=True)
     var codes = List[String]()
     for issue in snapshot.issues():
         codes.append(String(issue.path, " ", issue.code))
+    # Collected once, because scenes can have many thousand prims: materials seen
+    # through colliders, and subsets with a material of their own. The parser
+    # expands instances, `prim_paths` does not.
+    var bound = List[MaterialData]()
+    var parts = List[String]()
+    var cache = RuntimeSceneCache(stage, include_instance_proxies=True)
+    for path in cache.paths():
+        if stage.has_schema(path, "PhysicsCollisionAPI"):
+            bound.append(read_material(stage, path))
+        if stage.prim_type(path) == "GeomSubset" and stage.has_schema(
+            path, "MaterialBindingAPI"
+        ):
+            parts.append(path)
     var descriptors = snapshot.descriptors()
     var parsed = Parsed(snapshot^)
     for i in range(len(descriptors)):
@@ -448,7 +537,7 @@ def check_file(filename: String, mut articulations: Int) raises -> Int:
         if item.kind.endswith("Joint"):
             check_joint(stage, parsed, item.kind, codes)
         elif item.kind.endswith("Shape"):
-            check_shape(stage, parsed, codes)
+            check_shape(stage, parsed, codes, parts)
         elif item.kind == "Articulation":
             # Broken fixtures and a lone link on the world form no rooted tree.
             if is_tree(parsed.snapshot, item.path):
@@ -459,7 +548,7 @@ def check_file(filename: String, mut articulations: Int) raises -> Int:
         elif item.kind == "RigidBody":
             check_body(stage, parsed)
         elif item.kind == "RigidBodyMaterial":
-            check_material(stage, parsed)
+            check_material(stage, parsed, bound)
         elif item.kind == "Scene":
             var scene = resolve_physics_scene(stage, item.path)
             parsed.expect("gravityDirection", scene.gravity_direction)
@@ -475,7 +564,10 @@ def main() raises:
     var compared = 0
     var articulations = 0
     for i in range(1, len(argv())):
-        compared += check_file(String(argv()[i]), articulations)
-    assert_equal(articulations, 4)
+        var filename = String(argv()[i])
+        compared += check_file(filename, articulations)
+        if filename.endswith("articulations.usda"):
+            check_trees(filename)
+    assert_equal(articulations, 11)
     assert_true(compared > 1000)
     print("PASS typed physics readers agree with the snapshot:", compared)

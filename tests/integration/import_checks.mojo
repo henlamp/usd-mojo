@@ -78,7 +78,7 @@ def check_physics(filename: String, chain: String, clean: String) raises:
         )
     # Two-sided and prismatic limits, known drives and a rotation above a
     # transform reset are parsed as authored.
-    assert_equal(len(issues), 13)
+    assert_equal(len(issues), 15)
     expect_issue(
         issues, 0, "/World/Bad", "physics:axis", "error", "unknown_axis"
     )
@@ -157,6 +157,14 @@ def check_physics(filename: String, chain: String, clean: String) raises:
     expect_issue(
         issues,
         10,
+        "/World/Parts/Ignored",
+        "apiSchemas",
+        "error",
+        "ignored_material",
+    )
+    expect_issue(
+        issues,
+        11,
         "/World/Referenced/Escaping",
         "physics:body0",
         "error",
@@ -164,14 +172,22 @@ def check_physics(filename: String, chain: String, clean: String) raises:
     )
     expect_issue(
         issues,
-        11,
+        12,
+        "/World/Referenced/Surviving",
+        "physics:body0",
+        "error",
+        "missing_joint_target",
+    )
+    expect_issue(
+        issues,
+        13,
         "/World/Turned",
         "xformOp:orient",
         "warning",
         "zero_quaternion",
     )
     expect_issue(
-        issues, 12, "/World/Turned/BadAxis", "axis", "error", "unknown_axis"
+        issues, 14, "/World/Turned/BadAxis", "axis", "error", "unknown_axis"
     )
     # Overlapping roots report once; excluded and unselected prims do not.
     var stage = Stage(filename)
@@ -228,7 +244,7 @@ def check_layer(filename: String, search: String) raises:
     var items = layer_dependencies(filename)
     for item in items:
         print(item.kind, item.path, item.identifier, item.resolved)
-    assert_equal(len(items), 13)
+    assert_equal(len(items), 16)
     expect_dependency(
         items,
         "sublayer",
@@ -279,6 +295,24 @@ def check_layer(filename: String, search: String) raises:
     )
     expect_dependency(
         items, "clip_template", "./clip.###.usda", "/clip.###.usda", False
+    )
+    # Patterns in search path form are found next to the layer.
+    expect_dependency(
+        items, "clip_template", "walk.##.usda", "/walk.##.usda", False
+    )
+    expect_dependency(
+        items,
+        "clip_template",
+        "tiles/clip.###.usda",
+        "/tiles/clip.###.usda",
+        False,
+    )
+    expect_dependency(
+        items,
+        "asset",
+        "tiles/color.<UDIM>.png",
+        "/tiles/color.<UDIM>.png",
+        True,
     )
     expect_dependency(items, "asset", "searched.usda", "searched.usda", False)
     var context = ResolverContext([search])

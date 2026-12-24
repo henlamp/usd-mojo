@@ -73,6 +73,8 @@ struct PhysicsSnapshot(Movable):
     ) raises UsdError:
         """Parse selected composed subtrees, excluding specified paths.
 
+        An include path without a prim raises `not_found`.
+
         `check_issues` compares the input with the parser's result for `issues`.
         """
         self._handle = 0

@@ -23,6 +23,33 @@
 New properties in namespaces that USD defines, such as `xformOp:`, `primvars:` and
 `material:binding`, are no longer marked `custom`, like those from the SDK.
 
+Fixed results that differed from the SDK:
+
+- `ArticulationSnapshot` accepts loops closed by excluded joints, single bodies, and
+  joints to static colliders or disabled bodies. An excluded joint no longer makes a
+  floating robot look fixed.
+- `RuntimeSceneCache` also marks material users inside instances, through mesh
+  subsets, through `full`, `preview` and `physics` bindings and through shared networks.
+- `Stage.transform` returns the right scale and rotation for scales below 1e-5 and no
+  longer takes 32-bit rounding for shear.
+- `set_metadata` converts to the registered type or raises `type_mismatch`; a value of
+  another type could be lost on saving.
+- `set_values` maps path expressions through a reference edit target.
+- `composition_arcs` lists only layers with an opinion about the prim.
+- `Layer.field_names` and `Metadata(layer, key)` include unregistered fields.
+- `Layer.remove_variant_set` also removes the name of the set.
+- `skinned_points` supports meshes with blend shapes but no joint influences.
+- `read_primvar` accepts blocked indices, and `validate_stage` blocked mass values.
+- `validate_stage` reports an SDK validator that fails as `usd_mojo:SdkError` and
+  keeps the other findings.
+- `world_bounds` names an instancer whose prototype is missing.
+- `export_usdz` works without hard links and after an interrupted export.
+
+New errors instead of a silent wrong result: `Spline.author` if time samples would
+hide the spline, `PhysicsSnapshot` for an include path without a prim and
+`define_prim` for `/`. An attribute without a value now raises `not_found` instead of
+`type_mismatch`.
+
 Changed results, so that the typed readers agree with the SDK parser:
 
 - `read_joint` reports `has_limits` for a revolute joint only if both sides are
@@ -30,6 +57,9 @@ Changed results, so that the typed readers agree with the SDK parser:
 - `read_material` and `read_collision` return zero friction without a physics
   material instead of 0.5. Check `specified` and choose the solver's default.
 - `resolve_physics_scene` uses 9.81 m/s² for earth gravity instead of 9.80665.
+
+The bridge ABI version is 3; a module and a bridge from different releases refuse to
+work together.
 
 ## 0.3.0 — 2026-12-02
 

@@ -202,7 +202,11 @@ UsdTimeCode time_code(double time, int32_t is_default) {
 }
 template <class T> T read(const UsdAttribute &attr, const UsdTimeCode &time) {
     T value{};
-    require(attr.Get(&value, time),
+    if (attr.Get(&value, time))
+        return value;
+    VtValue any;
+    require(attr.Get(&any, time), "Attribute has no value", ErrorKind::NotFound);
+    require(false,
             "Attribute has no readable value of the requested type",
             ErrorKind::TypeMismatch);
     return value;
@@ -264,7 +268,7 @@ USDM_API int32_t usdm_error_kind() noexcept {
     return static_cast<int32_t>(core_error.kind);
 }
 USDM_API int32_t usdm_abi_version() noexcept {
-    return 2;
+    return 3;
 }
 USDM_API int32_t usdm_sdk_version() noexcept {
     return PXR_VERSION;
@@ -339,6 +343,8 @@ USDM_API int32_t usdm_define_prim(uint64_t handle, const char *path,
         [&]() {
             require(!type || !*type || SdfPath::IsValidIdentifier(type),
                     "Invalid prim type name");
+            require(prim_path(path) != SdfPath::AbsoluteRootPath(),
+                    "Cannot define the pseudo-root");
             require(bool(owner(handle).stage->DefinePrim(prim_path(path),
                                                          TfToken(type ? type : ""))),
                     "Cannot define prim");
@@ -689,6 +695,16 @@ USDM_API int32_t usdm_components(uint64_t handle, const char *path, const char *
         },
         int32_t(-1));
 }
+USDM_API int32_t usdm_primvar_indexed(uint64_t handle, const char *path,
+                                      const char *name) noexcept {
+    return protect(
+        [&] {
+            const UsdGeomPrimvar primvar(attribute(handle, path, name));
+            require(bool(primvar), "Attribute is not a primvar", ErrorKind::TypeMismatch);
+            return int32_t(primvar.IsIndexed());
+        },
+        int32_t(-1));
+}
 USDM_API int32_t usdm_transform(uint64_t handle, const char *path, double time,
                                 int32_t is_default, double *result,
                                 int64_t capacity) noexcept {
@@ -704,21 +720,28 @@ USDM_API int32_t usdm_transform(uint64_t handle, const char *path, double time,
             GfVec3d rows[3] = {{m[0][0], m[0][1], m[0][2]},
                                {m[1][0], m[1][1], m[1][2]},
                                {m[2][0], m[2][1], m[2][2]}};
+            // Matrices and quaternions in files are often rounded to 32 bits, which
+            // leaves a few 1e-7; anything visible lies far above this limit.
             for (int i = 0; i < 3; ++i) {
                 require(rows[i].GetLength() > 1e-12,
                         "TRS accessor rejects singular scale");
                 for (int j = i + 1; j < 3; ++j)
                     require(std::abs(GfDot(rows[i], rows[j])) <=
-                                1e-9 * rows[i].GetLength() * rows[j].GetLength(),
+                                1e-5 * rows[i].GetLength() * rows[j].GetLength(),
                             "TRS accessor rejects shear; use world_transform for a "
                             "full matrix");
             }
-            require(m.GetDeterminant() > 0,
+            // GfTransform clamps scales below 1e-5, so divide the rows directly.
+            GfVec3d s;
+            GfMatrix4d rotation(1);
+            for (int i = 0; i < 3; ++i) {
+                s[i] = rows[i].GetLength();
+                rotation.SetRow3(i, rows[i] / s[i]);
+            }
+            require(rotation.GetDeterminant() > 0,
                     "TRS accessor rejects reflected transforms");
-            GfTransform transform(m);
-            auto p = transform.GetTranslation();
-            auto q = transform.GetRotation().GetQuat();
-            auto s = transform.GetScale();
+            auto p = m.ExtractTranslation();
+            auto q = rotation.ExtractRotation().GetQuat();
             for (int i = 0; i < 3; ++i) {
                 result[i] = p[i];
                 result[7 + i] = s[i];

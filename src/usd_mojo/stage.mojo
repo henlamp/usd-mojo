@@ -96,7 +96,7 @@ struct Stage(Movable):
     ) raises UsdError:
         self._handle = 0
         var _filename_utf8 = _c_bytes(filename)
-        if external_call["usdm_abi_version", c_int]() != 2:
+        if external_call["usdm_abi_version", c_int]() != 3:
             raise UsdError(.incompatible, "Incompatible usd-mojo bridge ABI")
         if create or load_payloads:
             self._handle = external_call["usdm_stage_open", UInt64](
@@ -123,7 +123,7 @@ struct Stage(Movable):
         Search paths configure the SDK default asset resolver for this stage.
         """
         self._handle = 0
-        if external_call["usdm_abi_version", c_int]() != 2:
+        if external_call["usdm_abi_version", c_int]() != 3:
             raise UsdError(.incompatible, "Incompatible usd-mojo bridge ABI")
         var path = _c_bytes(filename)
         var mask = _StringsOwner(population_mask)
@@ -143,7 +143,7 @@ struct Stage(Movable):
         load_payloads: Bool = True,
     ) raises UsdError:
         self._handle = 0
-        if external_call["usdm_abi_version", c_int]() != 2:
+        if external_call["usdm_abi_version", c_int]() != 3:
             raise UsdError(.incompatible, "OpenUSD bridge ABI mismatch")
         var f = _c_bytes(filename)
         var mask = _StringsOwner(population_mask)
@@ -951,6 +951,18 @@ struct Stage(Movable):
     ) raises UsdError -> List[Float64]:
         """Read a float or double array."""
         return self._numeric_array(path, name, 0, time)
+
+    def _primvar_indexed(
+        self, path: String, name: String
+    ) raises UsdError -> Bool:
+        """Whether a primvar has indices; blocked ones do not count."""
+        var p = _c_bytes(path)
+        var n = _c_bytes(name)
+        var indexed = external_call["usdm_primvar_indexed", c_int](
+            self._handle, p.unsafe_ptr(), n.unsafe_ptr()
+        )
+        _check(Int64(indexed))
+        return indexed != 0
 
     def read_int_array(
         self, var path: String, var name: String, time: TimeCode = .default

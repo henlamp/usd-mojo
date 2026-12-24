@@ -58,6 +58,14 @@ def check(directory: Path, compile_consumer, root: Path, imports: Path) -> dict:
     assert arcs.GetPrimAtPath("/Derived").GetAttribute("gain").Get() == 8
     path = fixture(work)
     (work / "unresolved.usda").write_text('#usda 1.0\ndef Xform "Missing" (prepend references = @missing.usda@) {}\n')
+    (work / "broken-instancer.usda").write_text("""#usda 1.0
+def PointInstancer "Trees" {
+    rel prototypes = [</Trees/Oak>, </Trees/Pine>]
+    int[] protoIndices = [0, 1]
+    point3f[] positions = [(0, 0, 0), (5, 0, 0)]
+    def Cube "Oak" {}
+}
+""")
     binary = work / "domains"
     compile_consumer(root / "tests/integration/domains.mojo", binary, imports)
     result = subprocess.check_output([str(binary), str(path), str(work)], text=True)

@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 henlamp
 // SPDX-License-Identifier: MIT
+#include <pxr/base/tf/pathUtils.h>
+#include <pxr/usd/ar/packageUtils.h>
 #include <pxr/usd/ar/resolver.h>
 #include <pxr/usd/ar/resolverContextBinder.h>
 #include <pxr/usd/sdf/layerUtils.h>
@@ -81,6 +83,30 @@ class LayerDependencyScan {
             for (const auto &item : value.UncheckedGet<VtDictionary>())
                 visit_value(item.second, key + ":" + item.first);
     }
+    std::string anchored_template(const std::string &path) const {
+        const auto folder = TfGetPathName(path);
+        auto anchored =
+            SdfComputeAssetPathRelativeToLayer(layer, folder.empty() ? "./" : folder);
+        if (anchored.empty() || ArIsPackageRelativePath(anchored))
+            return path;
+        if (anchored.back() != '/')
+            anchored += '/';
+        return anchored + TfGetBaseName(path);
+    }
+    std::string anchored_udim(const std::string &path) const {
+        const std::string pattern = "<UDIM>";
+        const auto tiles = UsdShadeUdimUtils::ResolveUdimTilePaths(path, layer);
+        const auto at = path.rfind(pattern);
+        if (tiles.empty() || at == std::string::npos)
+            return path;
+        const auto &tile = tiles.front().second;
+        const auto rest = path.size() - at - pattern.size();
+        auto anchored = SdfComputeAssetPathRelativeToLayer(
+            layer, UsdShadeUdimUtils::ReplaceUdimPattern(path, tile));
+        if (anchored.size() < rest + tile.size())
+            return path;
+        return anchored.replace(anchored.size() - rest - tile.size(), tile.size(), pattern);
+    }
     void add(const char *kind, const std::string &authored) {
         // An empty path refers to this layer.
         if (authored.empty())
@@ -98,11 +124,16 @@ class LayerDependencyScan {
         }
         if (!path.empty()) {
             identifier = SdfComputeAssetPathRelativeToLayer(layer, path);
+            // A pattern is no file, so a search path in it has to be anchored through
+            // its directory or, for UDIM, through an existing tile.
             if (std::string(kind) == "clip_template") {
-                // A pattern has no single resolved file.
-            } else if (UsdShadeUdimUtils::IsUdimIdentifier(path))
+                if (identifier == path)
+                    identifier = anchored_template(path);
+            } else if (UsdShadeUdimUtils::IsUdimIdentifier(path)) {
                 resolved = UsdShadeUdimUtils::ResolveUdimPath(path, layer);
-            else
+                if (identifier == path)
+                    identifier = anchored_udim(path);
+            } else
                 resolved = ArGetResolver()
                                .Resolve(SdfLayer::SplitIdentifier(identifier).first)
                                .GetPathString();

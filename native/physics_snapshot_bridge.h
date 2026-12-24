@@ -241,6 +241,23 @@ void append_records(ParsedPhysicsOwner &o, const char *kind, TfSpan<const SdfPat
         o.records.push_back(std::move(r));
     }
 }
+// The SDK traverses every root by itself, so a nested one would be parsed twice
+// unless an excluded prim lies in between.
+template <class Paths> Paths distinct_roots(const Paths &include, const Paths &exclude) {
+    const SdfPathSet excluded(exclude.begin(), exclude.end());
+    Paths result;
+    for (auto i = include.begin(); i != include.end(); ++i) {
+        bool covered = std::find(include.begin(), i, *i) != i;
+        for (auto path = *i; !covered && !path.IsAbsoluteRootPath() && !excluded.count(path);) {
+            path = path.GetParentPath();
+            covered = !excluded.count(path) &&
+                      std::find(include.begin(), include.end(), path) != include.end();
+        }
+        if (!covered)
+            result.push_back(*i);
+    }
+    return result;
+}
 // The SDK parser replaces or ignores some input without a diagnostic. Compare the
 // composed opinions it read at default time with what it accepts. Errors mark
 // descriptors that contradict the input, warnings mark input without effect.
@@ -296,26 +313,55 @@ class PhysicsIssueScan {
             posed.push_back(prim.GetPath());
         else if (r.kind == "Scene")
             check_gravity(UsdPhysicsScene(prim), out);
-        if (shape)
+        // The parser reports invalid shapes itself; they have no materials.
+        if (shape && r.valid) {
             check_material(prim, r.links.at("materials"), out);
+            if (r.kind == "MeshShape")
+                check_subsets(prim, out);
+        }
         // The parsed axis identifies exactly those kinds that have one.
         if (r.fields.count("axis"))
             check_axis(
                 prim, shape ? UsdGeomTokens->axis : UsdPhysicsTokens->physicsAxis, out);
     }
     // The parser skips bindings, also inherited ones, unless the collider itself
-    // has the binding API. Subset materials are read independently of it.
-    static void check_material(const UsdPrim &prim, const SdfPathVector &parsed, Issues &out) {
-        if (prim.HasAPI<UsdShadeMaterialBindingAPI>())
-            return;
+    // has the binding API.
+    static UsdPrim physics_material(const UsdPrim &prim) {
         const auto material = UsdShadeMaterialBindingAPI(prim)
                                   .ComputeBoundMaterial(TfToken("physics"))
                                   .GetPrim();
-        if (material && material.HasAPI<UsdPhysicsMaterialAPI>() &&
+        return material && material.HasAPI<UsdPhysicsMaterialAPI>() ? material : UsdPrim();
+    }
+    static void add_ignored(Issues &out, const UsdPrim &prim, const UsdPrim &material) {
+        add(out, prim, TfToken("apiSchemas"), "error", "ignored_material",
+            "Physics material <" + material.GetPath().GetString() +
+                "> was ignored because <" + prim.GetPath().GetString() +
+                "> has no MaterialBindingAPI");
+    }
+    // The same applies to each face subset, whatever the mesh itself has.
+    static void check_subsets(const UsdPrim &mesh, Issues &out) {
+        const auto subsets = UsdGeomSubset::GetAllGeomSubsets(UsdGeomImageable(mesh));
+        if (subsets.empty())
+            return;
+        const auto inherited = physics_material(mesh);
+        for (const auto &subset : subsets) {
+            TfToken type;
+            subset.GetElementTypeAttr().Get(&type);
+            const auto prim = subset.GetPrim();
+            if (type != UsdGeomTokens->face || prim.HasAPI<UsdShadeMaterialBindingAPI>())
+                continue;
+            const auto material = physics_material(prim);
+            if (material && material != inherited)
+                add_ignored(out, prim, material);
+        }
+    }
+    static void check_material(const UsdPrim &prim, const SdfPathVector &parsed, Issues &out) {
+        if (prim.HasAPI<UsdShadeMaterialBindingAPI>())
+            return;
+        const auto material = physics_material(prim);
+        if (material &&
             std::find(parsed.begin(), parsed.end(), material.GetPath()) == parsed.end())
-            add(out, prim, TfToken("apiSchemas"), "error", "ignored_material",
-                "Physics material <" + material.GetPath().GetString() +
-                    "> was ignored because the collider has no MaterialBindingAPI");
+            add_ignored(out, prim, material);
     }
     // The schema requests earth gravity with any negative value; the parser
     // recognizes only negative infinity.
@@ -368,6 +414,10 @@ class PhysicsIssueScan {
                     "Joint target cannot be composed and was parsed as the world");
             return;
         }
+        if (!composed)
+            add(out, prim, rel.GetName(), "error", "missing_joint_target",
+                "A joint target cannot be composed; <" + targets.front().GetString() +
+                    "> was parsed instead or in addition");
         if (targets.size() > 1)
             add(out, prim, rel.GetName(), "error", "multiple_joint_targets",
                 "Only the first of " + std::to_string(targets.size()) +
@@ -509,6 +559,10 @@ USDM_API uint64_t usdm_parsed_physics_open(uint64_t h, uint64_t roots, uint64_t 
         auto include = physics_paths(roots);
         auto exclude = physics_paths(excludes);
         require(!include.empty(), "Physics traversal requires roots");
+        for (const auto &path : include)
+            require(bool(stage->GetPrimAtPath(path)),
+                    "Physics root does not exist: " + path.GetString(), ErrorKind::NotFound);
+        include = distinct_roots(include, exclude);
         auto report = [&](UsdPhysicsObjectType type, TfSpan<const SdfPath> paths,
                           TfSpan<const UsdPhysicsObjectDesc> desc, const VtValue &) {
             require(paths.size() == desc.size(), "SDK physics descriptor count mismatch",

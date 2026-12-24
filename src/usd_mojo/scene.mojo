@@ -178,6 +178,8 @@ def skinned_points(
     stage: Stage, skeleton: String, mesh: String, time: TimeCode = .default
 ) raises UsdError -> Value:
     """SDK blend shapes/inbetweens followed by joint skinning, in skeleton space.
+
+    Without joint influences the points stay in the space of the mesh.
     """
     return _skeleton(stage, skeleton, mesh, 3, time)
 

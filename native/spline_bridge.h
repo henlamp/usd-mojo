@@ -242,6 +242,10 @@ USDM_API int32_t usdm_spline_author(uint64_t h, uint64_t spline, const char *pat
                     "Spline attribute conflicts with a relationship");
             require(!a || a.GetTypeName() == t, "Spline and attribute types differ",
                     ErrorKind::TypeMismatch);
+            const auto &target = owner(h).stage->GetEditTarget();
+            require(!a || target.GetLayer()->GetNumTimeSamplesForPath(
+                              target.MapToSpecPath(a.GetPath())) == 0,
+                    "Time samples in the edit target would hide the spline; clear them first");
             if (!a)
                 a = p.CreateAttribute(n, t, custom_name(n));
             require(a.SetSpline(s.value), "Cannot author spline");

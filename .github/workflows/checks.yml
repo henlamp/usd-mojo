@@ -2,7 +2,7 @@ name: Library checks
 on:
   push:
     branches: [main, development]
-    paths-ignore: ["docs/**"]
+    paths-ignore: ["docs/evidence/**"]
   pull_request:
   workflow_dispatch:
     inputs:

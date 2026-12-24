@@ -91,7 +91,9 @@ void validate_masses(ValidationOwner &report, const UsdStageRefPtr &stage, doubl
             }
             for (auto tc : times) {
                 VtValue value;
-                bool valid = a.Get(&value, tc);
+                // A blocked value is as good as none.
+                if (!a.Get(&value, tc)) continue;
+                bool valid = true;
                 const bool center = a == mass.GetCenterOfMassAttr();
                 const bool scalar = a == mass.GetMassAttr() || a == mass.GetDensityAttr();
                 const bool vector = center || a == mass.GetDiagonalInertiaAttr();
@@ -168,7 +170,19 @@ USDM_API uint64_t usdm_validate(uint64_t h, uint64_t names, int64_t limit, doubl
         UsdValidationContext context(selected);
         auto range = mode == 0 ? UsdValidationTimeRange() :
             UsdValidationTimeRange(mode == 1 ? UsdTimeCode::Default() : UsdTimeCode(time));
+        // A validator can fail on the content it examines. Report that like a finding.
+        TfErrorMark failures;
         auto errors = context.Validate(stage, UsdTraverseInstanceProxies(), range);
+        std::set<std::string> messages;
+        for (const auto &failure : failures) messages.insert(failure.GetCommentary());
+        failures.Clear();
+        for (const auto &message : messages) {
+            ValidationIssueOwner issue;
+            issue.identifier = "usd_mojo:SdkError";
+            issue.severity = "error";
+            issue.message = message;
+            result->issues.push_back(std::move(issue));
+        }
         for (const auto &error : errors) {
             if (error.GetType() == UsdValidationErrorType::None) continue;
             ValidationIssueOwner issue;

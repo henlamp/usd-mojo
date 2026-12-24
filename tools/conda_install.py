@@ -109,7 +109,7 @@ def main():
         "system": sys.platform,
         "machine": platform.machine(),
         "sdk_version": sdk_version(prefix),
-        "bridge_abi": 2,
+        "bridge_abi": 3,
         "sdk_bundled": False,
         "files_sha256": {
             str(p.relative_to(prefix)): hashlib.sha256(p.read_bytes()).hexdigest()

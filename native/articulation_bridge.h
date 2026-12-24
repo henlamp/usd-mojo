@@ -51,17 +51,16 @@ USDM_API uint64_t usdm_articulation_open(uint64_t h, const char *path) noexcept 
         const float missing = std::numeric_limits<float>::quiet_NaN();
         const GfVec3f missing_vec(missing);
         const GfQuatf missing_quat(missing, missing_vec);
-        for (const auto &p : body_paths) {
-            // The SDK includes an empty SdfPath for the world in fixed-base articulations.
-            if (p.IsEmpty())
-                continue;
+        // The parser treats static colliders and disabled bodies as part of the world.
+        auto is_link = [&](const SdfPath &p) {
+            auto it = bodies.find(p.GetString());
+            return it != bodies.end() && it->second->valid && field_or(*it->second, "enabled", true);
+        };
+        auto add_body = [&](const SdfPath &p) {
             auto key = p.GetString();
-            auto it = bodies.find(key);
-            require(it != bodies.end() && it->second->valid, "Articulation body missing or invalid",
-                    ErrorKind::InvalidData);
-            const auto &r = *it->second;
-            require(body_index.emplace(key, int32_t(a.bodies.size())).second,
-                    "Duplicate articulation body", ErrorKind::InvalidData);
+            if (!is_link(p) || !body_index.emplace(key, int32_t(a.bodies.size())).second)
+                return;
+            const auto &r = *bodies.at(key);
             a.bodies.push_back(key);
             a.masses.push_back(field_or(r, "mass", missing));
             a.densities.push_back(field_or(r, "density", missing));
@@ -72,16 +71,40 @@ USDM_API uint64_t usdm_articulation_open(uint64_t h, const char *path) noexcept 
             append_quat(a.orientations, field_or(r, "orientation", missing_quat));
             append_vec(a.linear_velocities, field_or(r, "linearVelocity", missing_vec));
             append_vec(a.angular_velocities, field_or(r, "angularVelocity", missing_vec));
+        };
+        for (const auto &p : body_paths) {
+            // The SDK includes an empty SdfPath for the world in fixed-base articulations.
+            require(p.IsEmpty() || bodies.count(p.GetString()),
+                    "Articulation body missing or invalid", ErrorKind::InvalidData);
+            add_body(p);
         }
+        // It lists only bodies next to another link, so a lone one is found through its
+        // joint or as the root.
+        auto excluded = [](const ParsedPhysicsRecord &r) {
+            return field_or(r, "excludeFromArticulation", false);
+        };
+        for (const auto &p : joint_paths) {
+            auto it = joints.find(p.GetString());
+            if (it == joints.end() || !it->second->valid || excluded(*it->second))
+                continue;
+            for (const char *name : {"body0", "body1"})
+                for (const auto &body : it->second->links.at(name))
+                    add_body(body);
+        }
+        for (const auto &p : art->links.at("roots"))
+            add_body(p);
         require(!a.bodies.empty(), "Articulation has no rigid bodies", ErrorKind::InvalidData);
         auto endpoint = [&](const ParsedPhysicsRecord &r, const char *name) {
             const auto &paths = r.links.at(name);
             if (paths.empty())
                 return int32_t(-1);
+            require(paths.size() == 1, "Invalid articulation joint endpoint",
+                    ErrorKind::InvalidData);
             auto it = body_index.find(paths.front().GetString());
-            require(paths.size() == 1 && it != body_index.end(),
-                    "Articulation joint outside body set", ErrorKind::InvalidData);
-            return it->second;
+            if (it != body_index.end())
+                return it->second;
+            // Only an excluded joint can lead to a body of something else.
+            return is_link(paths.front()) ? int32_t(-2) : int32_t(-1);
         };
         std::vector<std::vector<std::pair<int32_t, int32_t>>> edges(a.bodies.size());
         std::vector<std::pair<int32_t, int32_t>> seeds;
@@ -97,12 +120,15 @@ USDM_API uint64_t usdm_articulation_open(uint64_t h, const char *path) noexcept 
             a.joints.push_back(key);
             a.kinds.push_back(r.kind);
             const int32_t x = endpoint(r, "body0"), y = endpoint(r, "body1");
-            require(x != y, "Invalid articulation joint endpoints", ErrorKind::InvalidData);
+            require(x != y || x < 0, "Invalid articulation joint endpoints",
+                    ErrorKind::InvalidData);
             a.body0.push_back(x);
             a.body1.push_back(y);
-            if (x < 0 || y < 0)
+            // The solver closes loops with excluded joints; they are not part of the tree.
+            const bool in_tree = !excluded(r);
+            if (in_tree && std::min(x, y) < 0 && std::max(x, y) >= 0)
                 seeds.emplace_back(std::max(x, y), j);
-            else {
+            else if (in_tree && x >= 0) {
                 edges[x].emplace_back(y, j);
                 edges[y].emplace_back(x, j);
             }
@@ -145,6 +171,8 @@ USDM_API uint64_t usdm_articulation_open(uint64_t h, const char *path) noexcept 
                                  [&](auto s) { return s.first == b->second; }))
                     seeds.emplace_back(b->second, -1);
             } else {
+                if (bodies.count(p.GetString()))
+                    continue; // A disabled root body is part of the world.
                 auto j = joint_index.find(p.GetString());
                 require(
                     j != joint_index.end() && (a.body0[j->second] < 0 || a.body1[j->second] < 0),
@@ -155,7 +183,8 @@ USDM_API uint64_t usdm_articulation_open(uint64_t h, const char *path) noexcept 
         a.parent_joints.assign(a.bodies.size(), -1);
         std::vector<int32_t> queue;
         for (auto [body, joint] : seeds) {
-            require(a.parents[body] == -2, "Multiple world joints on articulation root",
+            require(a.parents[body] == -2,
+                    "Several joints connect <" + a.bodies[body] + "> to the world",
                     ErrorKind::InvalidData);
             a.parents[body] = -1;
             a.parent_joints[body] = joint;
@@ -166,7 +195,10 @@ USDM_API uint64_t usdm_articulation_open(uint64_t h, const char *path) noexcept 
             for (auto [child, joint] : edges[body]) {
                 if (joint == a.parent_joints[body])
                     continue;
-                require(a.parents[child] == -2, "Articulation is not a rooted forest",
+                require(a.parents[child] == -2,
+                        "Articulation joint <" + a.joints[joint] +
+                            "> closes a loop; exclude one joint of the loop with "
+                            "physics:excludeFromArticulation",
                         ErrorKind::InvalidData);
                 a.parents[child] = body;
                 a.parent_joints[child] = joint;

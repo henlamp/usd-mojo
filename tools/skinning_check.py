@@ -6,7 +6,7 @@ import subprocess
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdSkel
 
 
-VALID = ("rest", "joints", "order_only", "blocked", "zero", "active", "sparse", "empty", "sampled", "sampled_default", "blocked_sample")
+VALID = ("rest", "joints", "order_only", "blocked", "zero", "active", "sparse", "empty", "sampled", "sampled_default", "blocked_sample", "shapes_only")
 INVALID = ("wrong_length", "empty_mismatch", "nan", "infinity")
 
 
@@ -23,8 +23,9 @@ def fixture(path, mode):
     mesh.CreateFaceVertexIndicesAttr([0, 1, 2])
     binding = UsdSkel.BindingAPI.Apply(mesh.GetPrim())
     binding.CreateSkeletonRel().SetTargets([skeleton.GetPath()])
-    binding.CreateJointIndicesPrimvar(False, 1).Set([0, 0, 0])
-    binding.CreateJointWeightsPrimvar(False, 1).Set([1, 1, 1])
+    if mode != "shapes_only":
+        binding.CreateJointIndicesPrimvar(False, 1).Set([0, 0, 0])
+        binding.CreateJointWeightsPrimvar(False, 1).Set([1, 1, 1])
     shape = UsdSkel.BlendShape.Define(stage, "/Rig/Smile")
     shape.CreateOffsetsAttr([(0, 0, 2)])
     shape.CreatePointIndicesAttr([0])
@@ -57,7 +58,7 @@ def fixture(path, mode):
                     weights.Set(Sdf.ValueBlock(), 2)
             else:
                 weights.Set({
-                    "zero": [0], "active": [0.5], "sparse": [0.5],
+                    "zero": [0], "active": [0.5], "shapes_only": [0.5], "sparse": [0.5],
                     "empty": [], "wrong_length": [0.5, 0.2],
                     "empty_mismatch": [], "nan": [float("nan")],
                     "infinity": [float("inf")],

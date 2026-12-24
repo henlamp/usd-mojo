@@ -390,6 +390,14 @@ USDM_API int32_t usdm_meta_write(uint64_t h, const char *path, const char *name,
         require(!*name || *path, "Attribute metadata requires a prim path");
         VtValue value;
         if (!clear) value = meta_owner(metadata).value;
+        // The SDK stores any type here, but writers and readers expect the registered one.
+        const auto *field = SdfSchema::GetInstance().GetFieldDefinition(TfToken(key));
+        if (!clear && !*dict && field && !field->GetFallbackValue().IsEmpty() &&
+            field->GetFallbackValue().GetType() != value.GetType()) {
+            value = VtValue::CastToTypeOf(value, field->GetFallbackValue());
+            require(!value.IsEmpty(), std::string("Metadata has another type: ") + key,
+                    ErrorKind::TypeMismatch);
+        }
         auto edit = [&](auto &&object) {
             if (*dict) return clear ? object.ClearMetadataByDictKey(TfToken(key), TfToken(dict)) : object.SetMetadataByDictKey(TfToken(key), TfToken(dict), value);
             return clear ? object.ClearMetadata(TfToken(key)) : object.SetMetadata(TfToken(key), value);
@@ -461,9 +469,10 @@ USDM_API uint64_t usdm_layer_metadata(uint64_t h, const char *path, const char *
     return protect_owned([&] {
         require(key && *key, "Empty layer field key");
         auto spec = editor_spec(h, path);
-        require(spec->HasInfo(TfToken(key)), "Layer has no authored field", ErrorKind::NotFound);
+        // Unlike GetInfo, the layer also knows fields without a registered schema.
         auto result = std::make_unique<MetadataOwner>();
-        result->value = spec->GetInfo(TfToken(key));
+        require(spec->GetLayer()->HasField(spec->GetPath(), TfToken(key), &result->value),
+                "Layer has no authored field", ErrorKind::NotFound);
         return result;
     });
 }
@@ -479,7 +488,9 @@ USDM_API int32_t usdm_layer_set_metadata(uint64_t h, const char *path, const cha
 USDM_API uint64_t usdm_layer_field_names(uint64_t h, const char *path) noexcept {
     return protect_owned([&] {
         auto result = std::make_unique<StringsOwner>();
-        for (const auto &key : editor_spec(h, path)->ListInfoKeys()) result->values.push_back(key.GetString());
+        auto spec = editor_spec(h, path);
+        for (const auto &key : spec->GetLayer()->ListFields(spec->GetPath()))
+            if (!SdfSchema::GetInstance().HoldsChildren(key)) result->values.push_back(key.GetString());
         std::sort(result->values.begin(), result->values.end());
         return result;
     });
@@ -570,7 +581,11 @@ USDM_API int32_t usdm_layer_remove_variant(uint64_t h, const char *path, const c
         auto sets=spec->GetVariantSets();auto found=sets.find(set);
         require(found!=sets.end(),"Variant set does not exist in this layer",ErrorKind::NotFound);
         SdfVariantSetSpecHandle set_spec = found->second;
-        if(!*variant)spec->RemoveVariantSet(set);
+        if(!*variant){
+            spec->RemoveVariantSet(set);
+            // The SDK leaves the name, which would keep an empty set in the composition.
+            spec->GetVariantSetNameList().RemoveItemEdits(set);
+        }
         else {
             auto variants=set_spec->GetVariants();auto v=variants.find(variant);
             require(v!=variants.end(),"Variant does not exist in this layer",ErrorKind::NotFound);

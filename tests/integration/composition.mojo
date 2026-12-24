@@ -145,8 +145,7 @@ def main() raises:
     arc_layer.remove_variant("/Ref", "lod", "low")
     assert_equal(len(arc_stage.variant_names("/Ref", "lod")), 1)
     arc_layer.remove_variant_set("/Ref", "lod")
-    if String("lod") in arc_stage.variant_sets("/Ref"):
-        assert_equal(len(arc_stage.variant_names("/Ref", "lod")), 0)
+    assert_true("lod" not in arc_stage.variant_sets("/Ref"))
     arc_stage.save()
     print(
         "PASS masks, muting, load rules, provenance, inherits, specializes and"

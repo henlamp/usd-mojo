@@ -130,8 +130,8 @@ removal edits local definitions; authored selections remain separate opinions.
 
 `set_values(stage, List[AttributeEdit])` preflights paths, types and mappings before
 writing. Root/identity-time batches use Sdf change blocks without calling Usd
-inside the deferred-composition region. Mapped timelines and timecode values use
-Usd authoring to preserve time conversions and can emit multiple notices. Batches
+inside the deferred-composition region. Mapped timelines, timecodes and path expressions use
+Usd authoring to preserve these conversions and can emit multiple notices. Batches
 are not rollback transactions for runtime allocation or SDK failures.
 Relationship collisions in composed properties or hidden target-layer specs fail
 before any writes.
@@ -191,11 +191,11 @@ Errors mark descriptors that contradict the input, warnings mark input without e
 | Code | Severity | Parser result |
 | --- | --- | --- |
 | `unknown_axis` | error | X axis |
-| `missing_joint_target` | error | Joint to the world |
+| `missing_joint_target` | error | Joint to the world, or to a remaining target |
 | `multiple_joint_targets` | error | First target only |
 | `one_sided_limit` | error | Disabled revolute or cone limit; the authored bounds remain in `limit.lower` and `limit.upper` |
 | `unknown_drive_type` | error | Force drive |
-| `ignored_material` | error | No material: the parser skips bound and inherited materials if the collider has no `MaterialBindingAPI`; `read_material` resolves them |
+| `ignored_material` | error | No material: the parser skips bound and inherited materials if the collider or mesh subset has no `MaterialBindingAPI`; `read_material` resolves them |
 | `negative_gravity` | error | Literal negative magnitude instead of earth gravity; `resolve_physics_scene` resolves it |
 | `zero_quaternion` | warning | No rotation |
 | `ignored_joint_api` | warning | Limit or drive instance that the joint type does not read |
@@ -207,6 +207,8 @@ Snapshot identity is prim path plus descriptor kind, not an engine index.
 forest. Body and joint arrays retain USD units; missing numeric fields are NaN.
 There are seven joint DOF slots (distance, translation XYZ, rotation XYZ), with
 separate spherical cone limits. The world endpoint is −1, not a rigid body row.
+Static colliders and disabled bodies count as the world. Loop joints with
+`physics:excludeFromArticulation` are listed but never appear in `parent_joints`.
 Mass values are not derived by a solver.
 
 ### Catalogs and splines

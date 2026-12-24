@@ -126,6 +126,8 @@ USDM_API uint64_t usdm_prim_arcs(uint64_t h, const char *path) noexcept {
         auto result = std::make_unique<StringsOwner>();
         for (const auto &node : prim(h, path).GetPrimIndex().GetNodeRange()) {
             for (const auto &layer : node.GetLayerStack()->GetLayers()) {
+                if (!layer->HasSpec(node.GetPath()))
+                    continue;
                 result->values.push_back(TfEnum::GetName(node.GetArcType()));
                 result->values.push_back(layer->GetIdentifier());
                 result->values.push_back(node.GetPath().GetString());

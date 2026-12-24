@@ -25,7 +25,35 @@ def matrix(x: Float64) -> List[Float64]:
     return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
 
 
+def check_material_consumers(filename: String) raises:
+    """Every way to use a material must mark the prims that use it."""
+    var stage = Stage(filename)
+    var cache = RuntimeSceneCache(stage, include_instance_proxies=True)
+    var edits: List[String] = ["/World/Paint", "/World/Network", "/Source/Paint"]
+    var expected: List[List[String]] = [
+        [
+            "/World/All",
+            "/World/Full",
+            "/World/Physics",
+            "/World/Parts",
+            "/World/Parts/Face",
+        ],
+        ["/World/Shared"],
+        ["/World/A/Mesh", "/World/B/Mesh"],
+    ]
+    for i in range(len(edits)):
+        stage.set_value(
+            edits[i], "inputs:amount", Value.floating("float", [Float64(i + 2)])
+        )
+        var delta = cache.refresh(stage)
+        assert_true(not delta.rebuilt)
+        for path in expected[i]:
+            assert_true(path in delta.dirty_prims, path)
+        assert_true("/World/Plain" not in delta.dirty_prims or i == 1)
+
+
 def main() raises:
+    check_material_consumers(argv()[2])
     var stage = Stage(argv()[1])
     var cache = RuntimeSceneCache(stage, include_instance_proxies=True)
     var second = RuntimeSceneCache(stage, include_instance_proxies=True)

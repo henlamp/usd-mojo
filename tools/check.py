@@ -297,6 +297,8 @@ def main() -> None:
         search = directory / "import-search"
         search.mkdir()
         (search / "searched.usda").write_text("#usda 1.0\n")
+        (directory / "tiles").mkdir()
+        (directory / "tiles/color.1002.png").touch()
         require_compile(
             ROOT / "tests/integration/import_checks.mojo", directory / "import-checks", packages
         )
@@ -355,6 +357,7 @@ def main() -> None:
             [
                 str(directory / "runtime-cache"),
                 str(ROOT / "tests/fixtures/runtime_instances.usda"),
+                str(ROOT / "tests/fixtures/material_consumers.usda"),
             ],
             check=True,
         )

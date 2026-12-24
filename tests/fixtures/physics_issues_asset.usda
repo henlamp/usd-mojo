@@ -9,6 +9,15 @@ def Xform "Asset"
     {
         rel physics:body0 = </Outside>
     }
+
+    def PhysicsFixedJoint "Surviving"
+    {
+        rel physics:body0 = [</Outside>, </Asset/Link>]
+    }
+
+    def Cube "Link" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    ) {}
 }
 
 def Cube "Outside" (

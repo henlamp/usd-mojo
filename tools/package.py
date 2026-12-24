@@ -130,7 +130,7 @@ def package(*, imaging: bool = False, materialx: bool = False):
         "system": sys.platform,
         "machine": platform.machine(),
         **sdk_identity(Path(os.environ.get("USD_MOJO_SDK_PREFIX", sys.prefix))),
-        "bridge_abi": 2,
+        "bridge_abi": 3,
         "sdk_bundled": False,
         "imaging": imaging,
         "materialx": "1.39.5" if materialx else None,

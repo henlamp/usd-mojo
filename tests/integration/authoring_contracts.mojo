@@ -4,24 +4,35 @@
 from std.sys import argv
 from std.testing import assert_equal, assert_true
 from usd_mojo import (
+    AttributeEdit,
     EditTarget,
     Layer,
+    LocalMatrixEdit,
     Metadata,
     NamespaceEditor,
     SchemaSnapshot,
+    Spline,
+    SplineKnot,
     Stage,
     TimeCode,
     UsdErrorKind,
     Value,
     block_value_at,
+    clear_attribute_values,
     clear_clip_set,
     clip_sets,
+    composition_arcs,
     expand_population_mask,
     population_mask,
+    read_primvar,
     register_plugins,
     save_layers,
     set_clip_set,
     set_connections,
+    set_local_matrices,
+    set_metadata,
+    set_values,
+    validate_stage,
 )
 
 
@@ -43,7 +54,7 @@ def check_values(directory: String) raises:
         _ = stage.read_float("/World", "gain", TimeCode.at(1))
     except e:
         blocked = True
-        assert_equal(e.kind, UsdErrorKind.type_mismatch)
+        assert_equal(e.kind, UsdErrorKind.not_found)
     assert_true(blocked)
     # Relationships and connections of a prim without a dedicated reader.
     stage.define_prim("/World/Other", "Xform")
@@ -265,6 +276,137 @@ def check_accessors(directory: String) raises:
     assert_true(overflow)
 
 
+def check_sdk_agreement(directory: String) raises:
+    """Cases in which a call once succeeded with a result unlike the SDK's."""
+    var filename = directory + "/agreement.usda"
+    var stage = Stage(filename, create=True)
+    stage.define_prim("/World", "Xform")
+    # Registered metadata is converted; anything else is rejected.
+    set_metadata(
+        stage,
+        "documentation",
+        Metadata(Value.text("token", ["important"])),
+        path="/World",
+    )
+    set_metadata(
+        stage, "metersPerUnit", Metadata(Value.floating("float", [0.5]))
+    )
+    assert_equal(stage.meters_per_unit(), 0.5)
+    var rejected = 0
+    try:
+        set_metadata(
+            stage, "metersPerUnit", Metadata(Value.text("string", ["wide"]))
+        )
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.type_mismatch)
+    # Micrometre scales keep their size and rotation.
+    set_local_matrices(
+        stage,
+        [
+            LocalMatrixEdit(
+                "/World",
+                [0, 1e-6, 0, 0, -1e-6, 0, 0, 0, 0, 0, 2e-6, 0, 1, 2, 3, 1],
+                .default,
+            )
+        ],
+    )
+    var small = stage.transform("/World")
+    assert_true(abs(small.scale.x - 1e-6) < 1e-15)
+    assert_true(abs(small.scale.z - 2e-6) < 1e-15)
+    assert_true(abs(small.rotation.w - 0.5**0.5) < 1e-9)
+    assert_true(abs(small.rotation.z - 0.5**0.5) < 1e-9)
+    # Rounding to 32 bits is no shear, but a visible angle is.
+    var skews: List[Float64] = [3e-7, 1e-3]
+    for i in range(len(skews)):
+        set_local_matrices(
+            stage,
+            [
+                LocalMatrixEdit(
+                    "/World",
+                    [1, skews[i], 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+                    .default,
+                )
+            ],
+        )
+        var accepted = True
+        try:
+            _ = stage.transform("/World")
+        except e:
+            rejected += 1
+            accepted = False
+            assert_equal(e.kind, UsdErrorKind.invalid_argument)
+        assert_equal(accepted, i == 0)
+    # Samples hide a spline of the same layer.
+    stage.set_float("/World", "gain", 100, TimeCode.at(1))
+    var curve = Spline()
+    curve.set_knot(SplineKnot(0, 5, interpolation="linear"))
+    try:
+        curve.author(stage, "/World", "gain")
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    clear_attribute_values(stage, "/World", "gain")
+    curve.author(stage, "/World", "gain")
+    assert_equal(stage.read_float("/World", "gain", TimeCode.at(9)), 5)
+    try:
+        stage.define_prim("/", "Xform")
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    assert_equal(rejected, 4)
+    stage.save()
+    var saved = Layer(filename)
+    assert_true('doc = "important"' in saved.content())
+    # Only layers with an opinion about the prim are listed.
+    assert_equal(len(composition_arcs(stage, "/World")), 1)
+
+    var content = Layer(directory + "/vendor.usda", create=True)
+    content.replace_content(
+        "#usda 1.0\n"
+        'def Xform "World" (\n    foo = "bar"\n'
+        '    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]\n)\n'
+        "{\n    float physics:mass = None\n"
+        '    uniform token[] xformOpOrder = ["xformOp:bogus"]\n'
+        '    def Mesh "Broken"\n    {\n'
+        "        point3f[] points = [(0, 0, 0)]\n"
+        "        int[] faceVertexCounts = [3]\n"
+        "        int[] faceVertexIndices = [0, 1, 2]\n    }\n"
+        '    def Mesh "Flat"\n    {\n'
+        "        texCoord2f[] primvars:st = [(0, 0), (1, 1)]\n"
+        "        int[] primvars:st:indices = None\n    }\n}\n"
+    )
+    assert_true("foo" in content.field_names("/World"))
+    assert_true("primChildren" not in content.field_names("/World"))
+    _ = Metadata(content, "foo", path="/World")
+    content.save()
+    var vendor = Stage(directory + "/vendor.usda")
+    assert_equal(len(read_primvar(vendor, "/World/Flat", "st").indices), 0)
+    # Paths inside a value are mapped through a reference like any other path.
+    var part = Layer(directory + "/part.usda", create=True)
+    part.replace_content('#usda 1.0\ndef "Part"\n{\n    def "Child" {}\n}\n')
+    part.save()
+    var whole = Stage(directory + "/whole.usda", create=True)
+    whole.define_prim("/World")
+    whole.add_reference("/World", "part.usda", "/Part")
+    EditTarget(whole, part, reference_prim="/World").apply(whole)
+    var pattern = Value.text("pathExpression", ["/World/Child//*"])
+    set_values(whole, [AttributeEdit("/World", "chosen", pattern.copy(), .default)])
+    assert_true("/Part/Child//*" in part.content())
+    assert_equal(whole.read_value("/World", "chosen").texts, pattern.texts)
+    # A failing SDK validator must not hide the findings of the others.
+    var report = validate_stage(vendor)
+    var codes = List[String]()
+    for issue in report.issues:
+        codes.append(issue.identifier)
+        assert_true(not issue.identifier.startswith("usd_mojo:MassValues"))
+    assert_true("usd_mojo:SdkError" in codes)
+    var broken = False
+    for issue in report.issues:
+        broken = broken or issue.identifier.startswith("usd_mojo:MeshTopology")
+    assert_true(broken)
+
+
 def main() raises:
     var directory = String(argv()[1])
     # The SDK reads schema plugins once, before the first stage is composed.
@@ -276,4 +418,5 @@ def main() raises:
     check_mask(directory)
     check_schemas(directory)
     check_accessors(directory)
+    check_sdk_agreement(directory)
     print("PASS blocks, layers, namespace deletion, clips, masks, schemas and values")

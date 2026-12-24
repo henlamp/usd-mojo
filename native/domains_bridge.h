@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 henlamp
 // SPDX-License-Identifier: MIT
+#include <random>
 #include <pxr/usd/usd/schemaRegistry.h>
 #include <pxr/usd/usd/primDefinition.h>
 #include <pxr/usd/usdGeom/pointInstancer.h>
@@ -247,7 +248,24 @@ USDM_API uint64_t usdm_world_bounds(uint64_t h, const char *path, uint64_t purpo
         for (const auto &name : strings_owner(purposes).values) tokens.emplace_back(name);
         require(!tokens.empty(), "Bounds require at least one purpose");
         UsdGeomBBoxCache cache(time_code(t, d), tokens, false, false);
-        auto range = cache.ComputeWorldBound(prim(h, path)).ComputeAlignedRange();
+        const auto root = prim(h, path);
+        TfErrorMark diagnostics;
+        auto range = cache.ComputeWorldBound(root).ComputeAlignedRange();
+        if (!diagnostics.IsClean()) {
+            // The SDK reports a missing prototype only as "null prim".
+            for (const auto &item : UsdPrimRange(root, UsdTraverseInstanceProxies())) {
+                if (!item.IsA<UsdGeomPointInstancer>()) continue;
+                SdfPathVector targets;
+                UsdGeomPointInstancer(item).GetPrototypesRel().GetForwardedTargets(&targets);
+                for (const auto &target : targets) {
+                    if (item.GetStage()->GetPrimAtPath(target)) continue;
+                    diagnostics.Clear();
+                    require(false, "Point instancer <" + item.GetPath().GetString() +
+                            "> has no prototype <" + target.GetString() + ">", ErrorKind::InvalidData);
+                }
+            }
+            check_diagnostics(diagnostics);
+        }
         require(!range.IsEmpty(), "Prim has no bound for the selected purposes", ErrorKind::NotFound);
         VtVec3dArray bounds{range.GetMin(), range.GetMax()};
         return domain_value(VtValue(bounds));
@@ -398,6 +416,9 @@ USDM_API uint64_t usdm_skeleton_data(uint64_t h, const char *path, const char *m
                 shapes.ComputeBlendShapePointIndices(), shapes.ComputeSubShapePointOffsets(), points),
                 "Cannot deform blend-shape points", ErrorKind::InvalidData);
         }
+        // A mesh deformed only by blend shapes stays in its own space.
+        if (!skin.HasJointInfluences())
+            return domain_value(VtValue(points));
         if (auto mapper = skin.GetJointMapper()) {
             VtMatrix4dArray remapped;
             require(mapper->RemapTransforms(transforms, &remapped), "Cannot map skeleton joints", ErrorKind::InvalidData);
@@ -461,7 +482,7 @@ USDM_API int32_t usdm_usdz(uint64_t h, const char *destination) noexcept {
             require(!layer->IsDirty() && !layer->IsAnonymous(), "Package dependency has unsaved edits");
         // A private sibling directory prevents temporary-file collisions and partial output.
         auto temp = path;
-        temp += ".usd-mojo-tmp";
+        temp += ".usd-mojo-" + std::to_string(std::random_device{}());
         require(fs::create_directory(temp), "Package temporary directory already exists", ErrorKind::Io);
         struct Cleanup { fs::path p; ~Cleanup() { std::error_code error; fs::remove_all(p, error); } } cleanup{temp};
         auto output = temp / path.filename();
@@ -469,7 +490,10 @@ USDM_API int32_t usdm_usdz(uint64_t h, const char *destination) noexcept {
         require(writer.Build(SdfAssetPath(stage->GetRootLayer()->GetIdentifier()), "") &&
                 writer.Write(output.string()), "Cannot create USDZ package", ErrorKind::Io);
         // Hard-link publication is atomic and refuses to overwrite a concurrently created destination.
-        fs::create_hard_link(output, path);
+        std::error_code failed;
+        fs::create_hard_link(output, path, failed);
+        // Some filesystems have no hard links; this copy does not overwrite either.
+        if (failed) fs::copy_file(output, path, fs::copy_options::none);
         return int32_t(0);
     }, int32_t(-1));
 }

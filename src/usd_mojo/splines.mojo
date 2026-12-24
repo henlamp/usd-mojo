@@ -331,6 +331,8 @@ struct Spline(Movable):
     def author(self, mut stage: Stage, path: String, name: String) raises UsdError:
         """Author a copy as the attribute's value, creating the attribute if
         needed.
+
+        Time samples in the edit target raise, because they would hide it.
         """
         var p = _c_bytes(path)
         var n = _c_bytes(name)

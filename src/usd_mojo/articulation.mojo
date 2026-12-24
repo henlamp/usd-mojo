@@ -22,6 +22,10 @@ struct ArticulationSnapshot(Movable):
     lower/upper; drives are target position, velocity, force limit, stiffness,
     damping. Unavailable numeric fields are NaN; enable masks are 0/1.
     Spherical cones and distance min/max masks have dedicated arrays.
+
+    Static colliders and disabled bodies count as the world. A joint with
+    `physics:excludeFromArticulation`, which closes a loop, is listed but is no
+    parent joint; its endpoint is -2 for a body outside the articulation.
     """
 
     var _handle: UInt64

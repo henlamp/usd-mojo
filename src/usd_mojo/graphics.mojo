@@ -40,17 +40,14 @@ def read_primvar(
 ) raises UsdError -> PrimvarData:
     """Read a primvar without its `primvars:` prefix.
 
-    Values are neither inherited nor expanded by their indices;
+    Blocked indices count as none. Values are neither inherited nor expanded by their indices;
     `inherited_primvar` does both.
     """
     var property = String("primvars:", name)
     var values = stage.read_value(path, property, time)
     var indices = List[Int32]()
-    var index_name = property + ":indices"
-    if stage.has_attribute(path, index_name) and stage.has_authored_value(
-        path, index_name
-    ):
-        indices = stage.read_int_array(path, index_name, time)
+    if stage._primvar_indexed(path, property):
+        indices = stage.read_int_array(path, property + ":indices", time)
     var info = stage.primvar_info(path, property)
     return PrimvarData(
         values^,

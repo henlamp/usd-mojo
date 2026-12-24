@@ -16,6 +16,8 @@ FIXTURES = (
     "physics_frames.usda",
     "physics_units.usda",
     "batched_scene.usda",
+    "articulations.usda",
+    "instanced_colliders.usda",
 )
 DOFS = {"distance", "transX", "transY", "transZ", "rotX", "rotY", "rotZ"}
 DRIVES = {"D6Joint": DOFS, "RevoluteJoint": {"angular"}, "PrismaticJoint": {"linear"}}
@@ -29,6 +31,11 @@ def issue_reference(stage):
 
     def is_zero(q):
         return max(abs(q.GetReal()), *map(abs, q.GetImaginary())) < 1e-11
+
+    def physics_material(prim):
+        bound, _ = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial("physics")
+        if bound and bound.GetPrim().HasAPI(UsdPhysics.MaterialAPI):
+            return bound.GetPath()
 
     def orientation(prim):
         while prim and not prim.IsPseudoRoot():
@@ -53,11 +60,19 @@ def issue_reference(stage):
 
             if kind == "RigidBody" or kind.endswith("Shape"):
                 orientation(prim)
-            if kind.endswith("Shape"):
-                bound, _ = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial("physics")
-                if bound and bound.GetPrim().HasAPI(UsdPhysics.MaterialAPI):
-                    if bound.GetPath() not in record.materials:
-                        add("apiSchemas", "ignored_material")
+            if kind.endswith("Shape") and record.isValid:
+                bound = physics_material(prim)
+                if bound and bound not in record.materials:
+                    add("apiSchemas", "ignored_material")
+                if kind == "MeshShape":
+                    for child in prim.GetChildren():
+                        subset = UsdGeom.Subset(child)
+                        if not subset or subset.GetElementTypeAttr().Get() != "face":
+                            continue
+                        part = physics_material(child)
+                        applied = "MaterialBindingAPI" in child.GetAppliedSchemas()
+                        if part and part != bound and not applied:
+                            issues.add((str(child.GetPath()), "apiSchemas", "error", "ignored_material"))
             if kind == "Scene":
                 if -0.5e38 <= prim.GetAttribute("physics:gravityMagnitude").Get() < 0:
                     add("physics:gravityMagnitude", "negative_gravity")
@@ -74,6 +89,10 @@ def issue_reference(stage):
                 targets = rel.GetTargets()
                 if len(targets) > 1:
                     add(rel.GetName(), "multiple_joint_targets")
+                specs = rel.GetPropertyStack()
+                authored = specs[0].targetPathList.GetAppliedItems() if specs else []
+                if targets and len(authored) > len(targets):
+                    add(rel.GetName(), "missing_joint_target")
                 target = stage.GetPrimAtPath(targets[0]) if targets else None
                 if target:
                     orientation(target)

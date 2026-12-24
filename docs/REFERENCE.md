@@ -41,6 +41,10 @@ lower/upper; drives are target position, velocity, force limit, stiffness,
 damping. Unavailable numeric fields are NaN; enable masks are 0/1.
 Spherical cones and distance min/max masks have dedicated arrays.
 
+Static colliders and disabled bodies count as the world. A joint with
+`physics:excludeFromArticulation`, which closes a loop, is listed but is no
+parent joint; its endpoint is -2 for a body outside the articulation.
+
 - `ArticulationSnapshot(physics: PhysicsSnapshot, path: String)`
 - `ArticulationSnapshot.bodies() -> List[String]`  
   Rigid body paths; their order defines the body index.
@@ -182,7 +186,7 @@ Non-destructive authoring into the current edit target, including bulk values.
 - `block_value_at(stage: Stage, path: String, name: String, time: TimeCode)`  
   Author an explicit absence of a value from this time code on.
 
-  The block holds until the next time sample; weaker opinions stay hidden.
+  The block holds until the next time sample; weaker opinions stay hidden. On an attribute with a spline it hides the whole curve.
 - `remove_property_opinion(stage: Stage, path: String, name: String)`  
   Remove the current layer's property spec; weaker properties can remain.
 - `set_connections(stage: Stage, path: String, name: String, sources: List[String])`  
@@ -194,7 +198,7 @@ Non-destructive authoring into the current edit target, including bulk values.
 - `set_values(stage: Stage, edits: List[AttributeEdit])`  
   Preflight a batch, then author Sdf values with deferred recomposition.
 
-  Prims must already exist. Input order decides repeated writes to the same attribute/time. Conflicting types and invalid mappings fail before edits. Non-identity time mappings and timecode-valued data delegate writes to Usd and can emit multiple notices; root/identity batches defer recomposition. This is not an undo transaction for SDK or allocation failures during writes.
+  Prims must already exist. Input order decides repeated writes to the same attribute/time. Conflicting types and invalid mappings fail before edits. Non-identity time mappings, timecodes and path expressions delegate to Usd and can emit multiple notices; root/identity batches defer recomposition. This is not an undo transaction for SDK or allocation failures during writes.
 
 ### `AttributeEdit`
 
@@ -350,7 +354,7 @@ Geometry, primvar and camera snapshots retaining USD conventions and units.
 - `read_primvar(stage: Stage, path: String, name: String, time: TimeCode = .default) -> PrimvarData`  
   Read a primvar without its `primvars:` prefix.
 
-  Values are neither inherited nor expanded by their indices; `inherited_primvar` does both.
+  Blocked indices count as none. Values are neither inherited nor expanded by their indices; `inherited_primvar` does both.
 - `read_normals(stage: Stage, path: String, time: TimeCode = .default) -> PrimvarData`  
   Read the `normals` attribute of a mesh.
 
@@ -821,6 +825,8 @@ They keep authored values; `PhysicsSnapshot` holds what the SDK parser derives.
   Resolve gravity defaults and normalize direction in stage units.
 - `read_collision(stage: Stage, path: String, time: TimeCode = .default) -> CollisionData`  
   Read a collider; a prim without `PhysicsCollisionAPI` raises.
+
+  `material` is the one bound to the collider itself. Face subsets of a mesh have their own; pass their paths to `read_material`.
 - `physics_inventory(stage: Stage, *, include_instance_proxies: Bool = False) -> PhysicsInventory`  
   Discover active physics objects without expanding inactive payloads.
 
@@ -950,6 +956,8 @@ no physics simulation or mass derivation is performed.
 - `PhysicsSnapshot(stage: Stage, include_paths: List[String], exclude_paths: List[String], *, check_issues: Bool = False)`  
   Parse selected composed subtrees, excluding specified paths.
 
+  An include path without a prim raises `not_found`.
+
   `check_issues` compares the input with the parser's result for `issues`.
 - `PhysicsSnapshot.descriptors() -> List[PhysicsDescriptor]`  
   Return stable snapshot order and SDK validity for every object.
@@ -1009,6 +1017,8 @@ SDK-evaluated geometry and skeleton data; transforms retain USD row order.
   Matrices from bind pose to animated pose, in joint order.
 - `skinned_points(stage: Stage, skeleton: String, mesh: String, time: TimeCode = .default) -> Value`  
   SDK blend shapes/inbetweens followed by joint skinning, in skeleton space.
+
+  Without joint influences the points stay in the space of the mesh.
 - `collection_members(stage: Stage, path: String, name: String) -> List[String]`  
   Paths that a collection includes, with expansion and exclusions applied.
 
@@ -1213,6 +1223,8 @@ Fields: `type_name: String`, `curve: String`
   `mode` is `block`, `held`, `linear`, `sloped`, `repeat`, `reset` or `oscillate`. `slope` applies to `sloped` only. The last three loop the whole spline, or the part between this end and the knot at time `boundary`.
 - `Spline.author(stage: Stage, path: String, name: String)`  
   Author a copy as the attribute's value, creating the attribute if needed.
+
+  Time samples in the edit target raise, because they would hide it.
 - `Spline.extrapolation(*, before: Bool = False) -> SplineExtrapolation`  
   Read the behavior after the last knot, or before the first one.
 - `Spline.set_inner_loop(start: Float64, end: Float64, *, before: Int = 0, after: Int = 0, offset: Float64 = 0)`  

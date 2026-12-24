@@ -1,0 +1,158 @@
+#usda 1.0
+(
+    upAxis = "Z"
+)
+
+def Xform "Loop" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Xform "A" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def Xform "B" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def Xform "C" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def PhysicsRevoluteJoint "AB"
+    {
+        rel physics:body0 = </Loop/A>
+        rel physics:body1 = </Loop/B>
+    }
+
+    def PhysicsRevoluteJoint "BC"
+    {
+        rel physics:body0 = </Loop/B>
+        rel physics:body1 = </Loop/C>
+    }
+
+    def PhysicsRevoluteJoint "CA"
+    {
+        bool physics:excludeFromArticulation = 1
+        rel physics:body0 = </Loop/C>
+        rel physics:body1 = </Loop/A>
+    }
+}
+
+def Xform "Floating"
+{
+    def Xform "A" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsArticulationRootAPI"]
+    )
+    {
+    }
+
+    def Xform "B" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def PhysicsRevoluteJoint "AB"
+    {
+        rel physics:body0 = </Floating/A>
+        rel physics:body1 = </Floating/B>
+    }
+
+    def PhysicsFixedJoint "Stand"
+    {
+        bool physics:excludeFromArticulation = 1
+        rel physics:body1 = </Floating/A>
+    }
+}
+
+def Xform "Ground" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Cube "Floor" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    ) {}
+
+    def Xform "A" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def Xform "B" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def PhysicsFixedJoint "Weld"
+    {
+        rel physics:body0 = </Ground/Floor>
+        rel physics:body1 = </Ground/A>
+    }
+
+    def PhysicsRevoluteJoint "AB"
+    {
+        rel physics:body0 = </Ground/A>
+        rel physics:body1 = </Ground/B>
+    }
+}
+
+def Xform "Disabled" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Xform "A" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+        bool physics:rigidBodyEnabled = 0
+    }
+
+    def Xform "B" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def Xform "C" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def PhysicsRevoluteJoint "AB"
+    {
+        rel physics:body0 = </Disabled/A>
+        rel physics:body1 = </Disabled/B>
+    }
+
+    def PhysicsRevoluteJoint "BC"
+    {
+        rel physics:body0 = </Disabled/B>
+        rel physics:body1 = </Disabled/C>
+    }
+}
+
+def Xform "Pendulum" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Xform "A" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    )
+    {
+    }
+
+    def PhysicsRevoluteJoint "Hinge"
+    {
+        rel physics:body1 = </Pendulum/A>
+    }
+}
