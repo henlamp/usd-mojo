@@ -60,10 +60,10 @@ def expect_issue(
 
 def retained(path: String) raises -> PhysicsSnapshot:
     var stage = Stage(path)
-    return PhysicsSnapshot(stage)
+    return PhysicsSnapshot(stage, check_issues=True)
 
 
-def check_physics(filename: String, clean: String) raises:
+def check_physics(filename: String, chain: String, clean: String) raises:
     var snapshot = retained(filename)
     assert_equal(inverted(snapshot, "/World/PlainGroup"), 0)
     assert_equal(inverted(snapshot, "/World/InvertedGroup"), 1)
@@ -76,7 +76,9 @@ def check_physics(filename: String, clean: String) raises:
             issue.property,
             issue.message,
         )
-    assert_equal(len(issues), 6)
+    # Two-sided and prismatic limits, known drives and a rotation above a
+    # transform reset are parsed as authored.
+    assert_equal(len(issues), 13)
     expect_issue(
         issues, 0, "/World/Bad", "physics:axis", "error", "unknown_axis"
     )
@@ -99,6 +101,62 @@ def check_physics(filename: String, clean: String) raises:
     expect_issue(
         issues,
         3,
+        "/World/Cone",
+        "physics:coneAngle0Limit",
+        "error",
+        "one_sided_limit",
+    )
+    expect_issue(
+        issues,
+        4,
+        "/World/Generic",
+        "apiSchemas",
+        "warning",
+        "ignored_joint_api",
+    )
+    expect_issue(
+        issues,
+        5,
+        "/World/OneSided",
+        "apiSchemas",
+        "warning",
+        "ignored_joint_api",
+    )
+    expect_issue(
+        issues,
+        6,
+        "/World/OneSided",
+        "apiSchemas",
+        "warning",
+        "ignored_joint_api",
+    )
+    expect_issue(
+        issues,
+        7,
+        "/World/OneSided",
+        "drive:angular:physics:type",
+        "error",
+        "unknown_drive_type",
+    )
+    expect_issue(
+        issues,
+        8,
+        "/World/OneSided",
+        "physics:body0",
+        "error",
+        "multiple_joint_targets",
+    )
+    expect_issue(
+        issues,
+        9,
+        "/World/OneSided",
+        "physics:upperLimit",
+        "error",
+        "one_sided_limit",
+    )
+    expect_issue(
+        issues,
+        10,
         "/World/Referenced/Escaping",
         "physics:body0",
         "error",
@@ -106,14 +164,14 @@ def check_physics(filename: String, clean: String) raises:
     )
     expect_issue(
         issues,
-        4,
+        11,
         "/World/Turned",
         "xformOp:orient",
         "warning",
         "zero_quaternion",
     )
     expect_issue(
-        issues, 5, "/World/Turned/BadAxis", "axis", "error", "unknown_axis"
+        issues, 12, "/World/Turned/BadAxis", "axis", "error", "unknown_axis"
     )
     # Overlapping roots report once; excluded and unselected prims do not.
     var stage = Stage(filename)
@@ -121,10 +179,30 @@ def check_physics(filename: String, clean: String) raises:
         stage,
         ["/World/Turned", "/World/Turned/GoodAxis"],
         ["/World/Turned/BadAxis"],
+        check_issues=True,
     )
     assert_equal(len(selected.issues()), 1)
     assert_equal(selected.issues()[0].path, String("/World/Turned"))
     assert_equal(len(retained(clean).issues()), 0)
+    # Colliders inherit their material without applying the binding API.
+    var inherited = retained(chain).issues()
+    assert_equal(len(inherited), 3)
+    expect_issue(
+        inherited,
+        0,
+        "/World/Arm0/Collider",
+        "apiSchemas",
+        "error",
+        "ignored_material",
+    )
+    # An unchecked snapshot must not look like a clean one.
+    var rejected = False
+    try:
+        _ = PhysicsSnapshot(stage).issues()
+    except e:
+        rejected = True
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    assert_true(rejected)
 
 
 def expect_dependency(
@@ -229,7 +307,9 @@ def main() raises:
     var search = argv()[2]
     check_schemas(Stage(folder + "/physics_issues.usda"))
     check_physics(
-        folder + "/physics_issues.usda", folder + "/physics_chain.usda"
+        folder + "/physics_issues.usda",
+        folder + "/physics_chain.usda",
+        folder + "/batched_scene.usda",
     )
     check_layer(folder + "/layer_dependencies.usda", search)
     print("PASS authored schemas, physics issues and layer dependencies")

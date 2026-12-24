@@ -9,6 +9,7 @@ from pathlib import Path
 
 from build import BUILD, ROOT, build, require_compile
 from corpus import verify
+from physics_snapshot_check import compare_issues
 from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 
 
@@ -164,7 +165,9 @@ def compare_corpus(corpus, executable):
             assert {
                 row[1]: tuple(row[2:]) for row in rows if row[0] == "JOINT"
             } == joints
-            entry.update(bodies=len(parents), joints=len(joints))
+            entry.update(
+                bodies=len(parents), joints=len(joints), issues=compare_issues(stage, rows)
+            )
         results[name] = {"status": "passed", **entry}
         print("PASS", path.name, entry, flush=True)
     return results

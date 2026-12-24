@@ -1,4 +1,5 @@
 from std.sys import argv
+from std.math import isinf
 from std.testing import assert_equal, assert_true
 from usd_mojo import (
     Stage,
@@ -58,6 +59,15 @@ def main() raises:
     assert_equal(joint.axis, String("Y"))
     assert_equal(joint.upper_limit, Float64(45))
     assert_true(abs(joint.drive.damping - 100 * 3.141592653589793 / 180) < 1e-6)
+    # Open limits survive a read-modify-write.
+    chain.set_float("/World/Shoulder", "physics:lowerLimit", Float64.MIN)
+    joint = read_joint(chain, "/World/Shoulder")
+    assert_true(not joint.has_limits and isinf(joint.lower_limit))
+    chain.set_float("/World/Shoulder", "physics:lowerLimit", joint.lower_limit)
+    assert_equal(
+        chain.read_float("/World/Shoulder", "physics:lowerLimit"),
+        joint.lower_limit,
+    )
     var relationships = chain.relationship_names("/World/Shoulder")
     assert_true(len(relationships) >= 2)
     var units = Stage(folder + "/physics_units.usda")

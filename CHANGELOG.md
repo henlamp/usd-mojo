@@ -1,14 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (unreleased)
 
 - `applied_schemas`, `has_schema` and `closest_schema` include authored API schemas
   that are not registered, such as PhysX and Newton schemas.
-- `PhysicsSnapshot.issues` reports unknown axes, zero quaternions and joints to
-  missing prims, which the SDK parser reinterprets silently.
+- `PhysicsSnapshot(stage, check_issues=True).issues()` reports input that the SDK
+  parser reinterprets or ignores silently: axes, joint targets, one-sided limits,
+  drives, zero quaternions, negative gravity and inherited materials.
 - `PhysicsSnapshot` returns false for an unauthored `invertFilteredGroups` instead of
   an uninitialized value.
 - `layer_dependencies` lists what one layer file refers to without opening a stage.
+- `RuntimeSceneCache` refreshes return immediately if nothing changed.
+- `Stage.set_float` accepts infinity, so that open joint limits can be written back.
+
+Changed results, so that the typed readers agree with the SDK parser:
+
+- `read_joint` reports `has_limits` for a revolute joint only if both sides are
+  bounded. Read `lower_limit` and `upper_limit` to handle a one-sided limit.
+- `read_material` and `read_collision` return zero friction without a physics
+  material instead of 0.5. Check `specified` and choose the solver's default.
+- `resolve_physics_scene` uses 9.81 m/s² for earth gravity instead of 9.80665.
 
 ## 0.3.0 — 2026-12-02
 

@@ -1,0 +1,165 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    kilogramsPerUnit = 1
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Xform "World"
+{
+    def PhysicsScene "DefaultGravity"
+    {
+    }
+
+    def PhysicsScene "NegativeGravity"
+    {
+        vector3f physics:gravityDirection = (0, 0, -2)
+        float physics:gravityMagnitude = -5
+    }
+
+    def Material "Rubber" (
+        prepend apiSchemas = ["PhysicsMaterialAPI"]
+    )
+    {
+        float physics:density = 1100
+        float physics:dynamicFriction = 0.7
+        float physics:restitution = 0.25
+        float physics:staticFriction = 0.9
+    }
+
+    def Xform "Base" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (10, 20, 30)
+        point3f physics:centerOfMass = (0.1, 0.2, 0.3)
+        float3 physics:diagonalInertia = (1, 2, 3)
+        bool physics:kinematicEnabled = 1
+        float physics:mass = 4
+        quatf physics:principalAxes = (0.8, 0, 0.6, 0)
+        vector3f physics:velocity = (1, 2, 3)
+        double3 xformOp:translate = (1, 2, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Bound" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            rel material:binding:physics = </World/Rubber>
+        }
+
+        def Cube "Unbound" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            bool physics:collisionEnabled = 0
+        }
+
+        def Xform "Mount"
+        {
+            double3 xformOp:translate = (0, 5, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "Arm" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:density = 700
+        double3 xformOp:scale = (2, 3, 4)
+        double3 xformOp:translate = (-1, 0, 2)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def PhysicsRevoluteJoint "Hinge" (
+        prepend apiSchemas = ["PhysicsDriveAPI:angular"]
+    )
+    {
+        float drive:angular:physics:damping = 3
+        float drive:angular:physics:maxForce = 50
+        float drive:angular:physics:stiffness = 200
+        float drive:angular:physics:targetPosition = 15
+        float drive:angular:physics:targetVelocity = 5
+        uniform token drive:angular:physics:type = "acceleration"
+        uniform token physics:axis = "Z"
+        rel physics:body0 = </World/Base>
+        rel physics:body1 = </World/Arm>
+        float physics:breakForce = 1000
+        float physics:breakTorque = 2000
+        bool physics:collisionEnabled = 1
+        bool physics:excludeFromArticulation = 1
+        point3f physics:localPos0 = (0.1, 0.2, 0.3)
+        point3f physics:localPos1 = (0.4, 0.5, 0.6)
+        quatf physics:localRot0 = (0.8, 0.6, 0, 0)
+        quatf physics:localRot1 = (0.5, -0.5, 0.5, -0.5)
+        float physics:lowerLimit = -30
+        float physics:upperLimit = 60
+    }
+
+    def PhysicsRevoluteJoint "OneSidedHinge"
+    {
+        rel physics:body1 = </World/Arm>
+        float physics:upperLimit = 45
+    }
+
+    def PhysicsRevoluteJoint "SentinelHinge"
+    {
+        rel physics:body1 = </World/Arm>
+        float physics:lowerLimit = -1e38
+        float physics:upperLimit = 1e38
+    }
+
+    def PhysicsPrismaticJoint "OneSidedSlider" (
+        prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+    )
+    {
+        float drive:linear:physics:stiffness = 12
+        uniform token physics:axis = "Y"
+        rel physics:body1 = </World/Arm>
+        float physics:lowerLimit = 0
+    }
+
+    def PhysicsPrismaticJoint "FreeSlider"
+    {
+        rel physics:body0 = </World/Base/Mount>
+        rel physics:body1 = </World/Arm>
+        float physics:lowerLimit = -1e38
+    }
+
+    def PhysicsFixedJoint "DisabledWeld"
+    {
+        rel physics:body1 = </World/Base>
+        bool physics:jointEnabled = 0
+        quatf physics:localRot0 = (0, 0, 2, 0)
+    }
+
+    def PhysicsSphericalJoint "Ball"
+    {
+        uniform token physics:axis = "Y"
+        rel physics:body0 = </World/Base>
+        rel physics:body1 = </World/Arm>
+        float physics:coneAngle0Limit = 20
+        float physics:coneAngle1Limit = 40
+    }
+
+    def PhysicsDistanceJoint "Rope"
+    {
+        rel physics:body0 = </World/Base>
+        rel physics:body1 = </World/Arm>
+        float physics:maxDistance = 9
+    }
+
+    def PhysicsJoint "Generic" (
+        prepend apiSchemas = ["PhysicsLimitAPI:transX", "PhysicsLimitAPI:rotY", "PhysicsDriveAPI:rotZ"]
+    )
+    {
+        rel physics:body1 = </World/Arm>
+        float limit:rotY:physics:high = 25
+        float limit:transX:physics:high = 7
+        float limit:transX:physics:low = -3
+        float drive:rotZ:physics:damping = 6
+        float drive:rotZ:physics:targetPosition = 33
+    }
+}

@@ -973,7 +973,10 @@ struct Stage(Movable):
         value: Float64,
         time: TimeCode = .default,
     ) raises UsdError:
-        """Author a float/double; create a custom double if missing."""
+        """Author a float/double; create a custom double if missing.
+
+        Infinity is valid, for example for an open joint limit; NaN is not.
+        """
         var _path_utf8 = _c_bytes(path)
         var _name_utf8 = _c_bytes(name)
         _validate_time(time)

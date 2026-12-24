@@ -7,13 +7,26 @@ from usd_mojo import Stage, PhysicsSnapshot
 
 def retained(path: String) raises -> PhysicsSnapshot:
     var stage = Stage(path)
-    return PhysicsSnapshot(stage)
+    return PhysicsSnapshot(stage, check_issues=True)
 
 
 def main() raises:
     var snapshot = retained(argv()[1])
     var records = snapshot.descriptors()
     assert_true(len(records) > 0)
+    for issue in snapshot.issues():
+        print(
+            String(
+                "ISSUE\t",
+                issue.path,
+                "\t",
+                issue.property,
+                "\t",
+                issue.severity,
+                "\t",
+                issue.code,
+            )
+        )
     for i in range(len(records)):
         var info = records[i].copy()
         print(

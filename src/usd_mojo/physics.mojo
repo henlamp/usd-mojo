@@ -4,6 +4,7 @@
 
 Mass/density zero and inertia zero retain USD's request for derived values.
 Schema readers do not integrate physics or select solver-specific defaults.
+They keep authored values; `PhysicsSnapshot` holds what the SDK parser derives.
 """
 from std.math import isfinite, sqrt
 from std.ffi import c_int, external_call
@@ -11,6 +12,10 @@ from ._bridge import _take_strings, _c_bytes, _check, _nonempty_lines
 from .errors import UsdError
 from .stage import Stage, TimeCode
 from .values import Vector3, Quaternion
+
+
+# The SDK parser treats joint limits beyond this magnitude as unbounded.
+comptime _UNBOUNDED = Float64(0.5e38)
 
 
 @fieldwise_init
@@ -34,6 +39,11 @@ struct BodyData(ImplicitlyCopyable):
 
 @fieldwise_init
 struct MaterialData(Copyable):
+    """Bound physics material; without one, `specified` is False and all values are zero.
+
+    Zero is the USD schema fallback, not a solver default.
+    """
+
     var path: String
     var specified: Bool
     var static_friction: Float64
@@ -55,6 +65,12 @@ struct DriveData(Copyable):
 
 @fieldwise_init
 struct JointData(Copyable):
+    """Fixed, revolute or prismatic joint in authored USD units.
+
+    `has_limits` follows the SDK parser: a revolute limit needs both bounds, a
+    prismatic limit one. Frames keep the authored, unscaled local poses.
+    """
+
     var kind: String
     var enabled: Bool
     var collision_enabled: Bool
@@ -109,7 +125,7 @@ def read_material(
     if path.byte_length() == 0 or not stage.has_schema(
         path, "PhysicsMaterialAPI"
     ):
-        return MaterialData(path, False, 0.5, 0.5, 0, 0)
+        return MaterialData(path, False, 0, 0, 0, 0)
     return MaterialData(
         path,
         True,
@@ -287,7 +303,12 @@ def read_joint(
         axis = stage.read_text(path, "physics:axis", time)
         lower = stage.read_float(path, "physics:lowerLimit", time)
         upper = stage.read_float(path, "physics:upperLimit", time)
-        limits = isfinite(lower) or isfinite(upper)
+        # An unbounded side disables a revolute limit but not a prismatic one.
+        var has_lower = isfinite(lower) and lower > -_UNBOUNDED
+        var has_upper = isfinite(upper) and upper < _UNBOUNDED
+        limits = (
+            has_lower and has_upper
+        ) if kind == "PhysicsRevoluteJoint" else (has_lower or has_upper)
         drive = read_drive(
             stage,
             path,
@@ -375,7 +396,8 @@ def resolve_physics_scene(
         var meters = stage.meters_per_unit()
         if not isfinite(meters) or meters <= 0:
             raise UsdError(.invalid_data, "Invalid USD metersPerUnit")
-        magnitude = 9.80665 / meters
+        # The SDK parser uses the same value for earth gravity.
+        magnitude = 9.81 / meters
     if not isfinite(magnitude):
         raise UsdError(
             .invalid_data, "Gravity magnitude must resolve to a finite value"

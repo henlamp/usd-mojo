@@ -508,7 +508,7 @@ USDM_API int32_t usdm_set_float(uint64_t handle, const char *path, const char *n
                                 double value) noexcept {
     return protect(
         [&]() {
-            require(std::isfinite(value), "Float value must be finite");
+            require(!std::isnan(value), "Float value must not be NaN");
             auto item = prim(handle, path);
             auto token = attr_name(name);
             auto attr = item.GetAttribute(token);
@@ -518,7 +518,8 @@ USDM_API int32_t usdm_set_float(uint64_t handle, const char *path, const char *n
             if (attr.GetTypeName() == SdfValueTypeNames->Double)
                 require(attr.Set(value, tc), "Cannot set double attribute");
             else if (attr.GetTypeName() == SdfValueTypeNames->Float) {
-                require(std::abs(value) <= std::numeric_limits<float>::max(),
+                require(std::isinf(value) ||
+                            std::abs(value) <= std::numeric_limits<float>::max(),
                         "Value overflows Float32");
                 require(attr.Set(static_cast<float>(value), tc),
                         "Cannot set float attribute");
@@ -907,11 +908,11 @@ USDM_API int32_t usdm_mesh_copy(uint64_t handle, float *points, int64_t np,
 
 #include "domains_bridge.h"
 #include "layer_dependencies_bridge.h"
+#include "batch_support.h"
 #include "physics_snapshot_bridge.h"
 
 #include "snapshot_bridge.h"
 #include "runtime_cache_bridge.h"
-#include "batch_support.h"
 #include "mesh_batch_bridge.h"
 #include "articulation_bridge.h"
 #include "subdivision_bridge.h"

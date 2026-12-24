@@ -64,7 +64,20 @@ def main() raises:
         )
     )
     if len(argv()) > 3:
-        var physics = PhysicsSnapshot(stage)
+        var physics = PhysicsSnapshot(stage, check_issues=True)
+        for issue in physics.issues():
+            print(
+                String(
+                    "ISSUE\t",
+                    issue.path,
+                    "\t",
+                    issue.property,
+                    "\t",
+                    issue.severity,
+                    "\t",
+                    issue.code,
+                )
+            )
         var art = ArticulationSnapshot(physics, argv()[3])
         var bodies = art.bodies()
         var joints = art.joints()

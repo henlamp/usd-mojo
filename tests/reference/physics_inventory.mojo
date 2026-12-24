@@ -52,7 +52,7 @@ def main() raises:
     assert_equal(ball.frame.body1, "/World/Instance/Link")
     var fallback = resolve_physics_scene(instances, "/DefaultGravity")
     assert_equal(fallback.gravity_direction.y, -1)
-    assert_true(abs(fallback.gravity_magnitude - 980.665) < 0.0001)
+    assert_true(abs(fallback.gravity_magnitude - 981) < 0.0001)
     var explicit = resolve_physics_scene(instances, "/ExplicitGravity")
     assert_true(abs(explicit.gravity_direction.y + 0.6) < 1.0e-10)
     assert_true(abs(explicit.gravity_direction.z - 0.8) < 1.0e-10)

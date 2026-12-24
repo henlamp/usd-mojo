@@ -62,6 +62,61 @@ def Xform "World"
         quatf physics:localRot1 = (0, 0, 0, 0)
     }
 
+    def PhysicsRevoluteJoint "OneSided" (
+        prepend apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsDriveAPI:linear", "PhysicsLimitAPI:rotX"]
+    )
+    {
+        rel physics:body0 = [</World/Box>, </World/Turned>]
+        rel physics:body1 = </World/Turned>
+        float physics:upperLimit = 45
+        uniform token drive:angular:physics:type = "velocity"
+    }
+
+    def PhysicsRevoluteJoint "TwoSided" (
+        prepend apiSchemas = ["PhysicsDriveAPI:angular"]
+    )
+    {
+        rel physics:body1 = </World/Box>
+        float physics:lowerLimit = -45
+        float physics:upperLimit = 45
+        uniform token drive:angular:physics:type = "acceleration"
+    }
+
+    def PhysicsPrismaticJoint "SlidingOneSided" (
+        prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+    )
+    {
+        rel physics:body1 = </World/Box>
+        float physics:lowerLimit = 0
+    }
+
+    def PhysicsSphericalJoint "Cone"
+    {
+        rel physics:body1 = </World/Box>
+        float physics:coneAngle0Limit = 30
+    }
+
+    def PhysicsJoint "Generic" (
+        prepend apiSchemas = ["PhysicsLimitAPI:rotX", "PhysicsLimitAPI:rotW", "PhysicsDriveAPI:transZ"]
+    )
+    {
+        rel physics:body1 = </World/Box>
+        float limit:rotX:physics:low = -10
+    }
+
+    def Xform "ZeroParent"
+    {
+        quatd xformOp:orient:unused = (0, 0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:orient:unused"]
+
+        def Cube "Reset" (
+            prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+        )
+        {
+            uniform token[] xformOpOrder = ["!resetXformStack!"]
+        }
+    }
+
     def "Referenced" (
         prepend references = @./physics_issues_asset.usda@
     ) {}

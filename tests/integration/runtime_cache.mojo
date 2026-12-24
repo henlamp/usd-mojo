@@ -77,6 +77,14 @@ def main() raises:
         and "/World/B/Triangle" in delta.dirty_prims
     )
     assert_equal(len(cache.refresh(stage).dirty_prims), 0)
+    # An unchanged stage keeps the values; a new time still re-evaluates.
+    var before = cache.transforms()[16 * a + 12]
+    delta = cache.refresh(stage)
+    assert_true(not delta.rebuilt and len(delta.dirty_prims) == 0)
+    assert_equal(cache.transforms()[16 * a + 12], before)
+    assert_true(len(cache.refresh(stage, TimeCode.at(1)).dirty_prims) > 0)
+    assert_equal(len(cache.refresh(stage, TimeCode.at(1)).dirty_prims), 0)
+    _ = cache.refresh(stage)
     # A caller can miss entire polls or supply a partial notice set. The native
     # cache uses its own generation, so both earlier and later edits are visible.
     set_local_matrices(

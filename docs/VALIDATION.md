@@ -33,7 +33,7 @@ Optional checks (`pixi run --locked python SCRIPT`):
 | --- | --- |
 | `tools/imaging_check.py` | Cube silhouette, color/transparency and installed imaging archive. |
 | `tools/render_session_check.py` | Camera/time/scene updates, clipping, typed AOVs, ID decoding, caller-buffer reuse and retained owners. |
-| `tools/scene_batch_corpus_check.py --corpus .local/corpus` | Pinned YAM and sedan geometry, SDK surface counts, and fixed-base articulation hierarchy/endpoints. |
+| `tools/scene_batch_corpus_check.py --corpus .local/corpus` | Pinned YAM and sedan geometry, SDK surface counts, fixed-base articulation hierarchy/endpoints, and physics issues against an independent scan. |
 | `tools/accelerator_check.py --benchmark` | Optional MAX-enabled compiler, CPU/GPU affine parity, typed mesh and articulation device buffers, transform refresh, serial/parallel mesh capture and the installed source extension. |
 | `tools/materialx_check.py --oracle-python PATH` | GLSL/MSL parity with an independent MaterialX 1.39.5 interpreter; actual Metal gradient/edit pixels and installed archive. |
 | `tools/hydra_materialx_check.py` | MaterialX file-format import, USD reference/binding, Storm colors, material-interface edits and installed archive. |

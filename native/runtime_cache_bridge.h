@@ -167,6 +167,10 @@ std::unique_ptr<StringsOwner> update_runtime(uint64_t h, uint64_t stage_handle, 
         s = std::move(next);
         return result;
     }
+    if (roots.empty() && time == s.time) {
+        s.generation = generation;
+        return result;
+    }
     UsdGeomXformCache cache(time);
     std::vector<std::pair<size_t, GfMatrix4d>> updates;
     for (size_t i = 0; i < s.paths.size(); ++i) {

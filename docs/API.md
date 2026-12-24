@@ -143,8 +143,8 @@ and joint paths, retaining USD stage units. It does not load payloads or flatten
 instances by default. `read_physics_scene` and `read_collision` provide typed
 scene gravity, collision flags, approximation and bound physics material.
 `read_physics_scene` preserves USD gravity sentinels; `resolve_physics_scene`
-normalizes the direction and resolves defaults (negative up axis and terrestrial
-gravity scaled by metersPerUnit).
+normalizes the direction and resolves defaults (negative up axis and 9.81 m/s²
+scaled by metersPerUnit, as in the SDK parser).
 The fixed/revolute/prismatic reader remains compatible. Use `read_joint_frame`,
 `read_spherical_joint`, `read_distance_joint` and `read_axis_limit` for common
 frames, break limits, cone/distance limits and D6 axes. Unknown joint types are
@@ -153,9 +153,23 @@ listed separately rather than silently converted into supported constraints.
 `descriptors`, `field_names`, `value` and `links` expose resolved object frames,
 shape parameters, articulated bodies/joints, drives, collision groups and
 filtered pairs. Validity is explicit; invalid descriptors have no fields.
-`issues` reports authored input that the parser replaces silently: an unknown axis
-becomes X and a joint to a missing prim becomes a joint to the world (errors); a zero
-quaternion becomes no rotation (warning). The descriptors keep the SDK's values.
+`PhysicsSnapshot(stage, check_issues=True)` also compares the input with the parser's
+result. `issues` then reports authored input that the parser replaces or ignores
+silently; without the option it raises. The descriptors keep the SDK's values.
+Errors mark descriptors that contradict the input, warnings mark input without effect:
+
+| Code | Severity | Parser result |
+| --- | --- | --- |
+| `unknown_axis` | error | X axis |
+| `missing_joint_target` | error | Joint to the world |
+| `multiple_joint_targets` | error | First target only |
+| `one_sided_limit` | error | Disabled revolute or cone limit; the authored bounds remain in `limit.lower` and `limit.upper` |
+| `unknown_drive_type` | error | Force drive |
+| `ignored_material` | error | No material: the parser skips bound and inherited materials if the collider has no `MaterialBindingAPI`; `read_material` resolves them |
+| `negative_gravity` | error | Literal negative magnitude instead of earth gravity; `resolve_physics_scene` resolves it |
+| `zero_quaternion` | warning | No rotation |
+| `ignored_joint_api` | warning | Limit or drive instance that the joint type does not read |
+
 Authored mass fields are retained without solver-specific mass derivation.
 Snapshot identity is prim path plus descriptor kind, not an engine index.
 

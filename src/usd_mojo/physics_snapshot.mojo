@@ -5,7 +5,14 @@ from std.ffi import c_int, external_call
 from .errors import UsdError
 from .stage import Stage
 from .value import Value
-from ._bridge import _c_bytes, _error, _take_strings, _take_value, _StringsOwner
+from ._bridge import (
+    _c_bytes,
+    _check,
+    _error,
+    _take_strings,
+    _take_value,
+    _StringsOwner,
+)
 
 
 @fieldwise_init
@@ -20,10 +27,12 @@ struct PhysicsDescriptor(Copyable):
 
 @fieldwise_init
 struct PhysicsIssue(Copyable):
-    """Authored input that the SDK parser replaced without reporting it.
+    """Authored input that the SDK parser replaced or ignored silently.
 
-    Codes are `unknown_axis`, `zero_quaternion` and `missing_joint_target`;
-    severity is `error` or `warning`.
+    An `error` marks a descriptor that contradicts the input: `unknown_axis`,
+    `missing_joint_target`, `multiple_joint_targets`, `one_sided_limit`,
+    `unknown_drive_type`, `ignored_material` or `negative_gravity`. A `warning` marks input without effect:
+    `zero_quaternion` or `ignored_joint_api`.
     """
 
     var path: String
@@ -43,16 +52,29 @@ struct PhysicsSnapshot(Movable):
 
     var _handle: UInt64
 
-    def __init__(out self, stage: Stage) raises UsdError:
-        self = Self(stage, [String("/")], List[String]())
+    def __init__(
+        out self, stage: Stage, *, check_issues: Bool = False
+    ) raises UsdError:
+        """Parse the whole stage; `check_issues` enables `issues`."""
+        self = Self(
+            stage,
+            [String("/")],
+            List[String](),
+            check_issues=check_issues,
+        )
 
     def __init__(
         out self,
         stage: Stage,
         include_paths: List[String],
         exclude_paths: List[String],
+        *,
+        check_issues: Bool = False,
     ) raises UsdError:
-        """Parse selected composed subtrees, excluding specified paths."""
+        """Parse selected composed subtrees, excluding specified paths.
+
+        `check_issues` compares the input with the parser's result for `issues`.
+        """
         self._handle = 0
         var roots = _StringsOwner(include_paths)
         var excludes = _StringsOwner(exclude_paths)
@@ -61,6 +83,21 @@ struct PhysicsSnapshot(Movable):
         )
         if not self._handle:
             raise _error()
+        if check_issues:
+            try:
+                _check(
+                    Int64(
+                        external_call["usdm_parsed_physics_check", c_int](
+                            self._handle, stage._handle
+                        )
+                    )
+                )
+            except e:
+                external_call["usdm_parsed_physics_close", NoneType](
+                    self._handle
+                )
+                self._handle = 0
+                raise e^
 
     def __init__(out self, *, deinit move: Self):
         self._handle = move._handle
@@ -89,9 +126,16 @@ struct PhysicsSnapshot(Movable):
         """Return input the parser reinterpreted, ordered by path and property.
 
         Descriptors keep the SDK's values and validity. An unknown axis is
-        parsed as X, a zero quaternion as no rotation and a joint to a missing
-        prim as a joint to the world. Transform rotations of ancestors and
-        joint targets are included, also outside the selected subtrees.
+        parsed as X, a joint to a missing prim as a joint to the world, a
+        revolute or cone limit with one bound as disabled and an unknown drive
+        type as force. Only the first joint target is parsed. A zero quaternion
+        becomes no rotation; limits and drives that the joint type does not
+        read are ignored. Negative finite gravity stays negative although the
+        schema defines it as a request for earth gravity. A bound or inherited
+        physics material is ignored if the collider has no MaterialBindingAPI. Transform rotations of ancestors and joint targets
+        are included, also outside the selected subtrees.
+
+        Raises unless the snapshot was created with `check_issues=True`.
         """
         var data = _take_strings(
             external_call["usdm_parsed_physics_issues", UInt64](self._handle)
