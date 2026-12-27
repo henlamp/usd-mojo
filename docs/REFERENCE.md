@@ -57,9 +57,9 @@ parent joint; its endpoint is -2 for a body outside the articulation.
 - `ArticulationSnapshot.parent_joints() -> ImmSpan[Int32, origin_of(self)]`  
   Joint index that leads to each body, or -1 for a floating root.
 - `ArticulationSnapshot.body0() -> ImmSpan[Int32, origin_of(self)]`  
-  First body index per joint, or -1 for the world.
+  First body index per joint, -1 for the world, or -2 for an external body on an excluded joint.
 - `ArticulationSnapshot.body1() -> ImmSpan[Int32, origin_of(self)]`  
-  Second body index per joint, or -1 for the world.
+  Second body index per joint, -1 for the world, or -2 for an external body on an excluded joint.
 - `ArticulationSnapshot.axes() -> ImmSpan[Int32, origin_of(self)]`  
   Axis per joint: 0, 1 or 2 for X, Y or Z, or -1 without one axis.
 - `ArticulationSnapshot.limit_enabled() -> ImmSpan[Int32, origin_of(self)]`  

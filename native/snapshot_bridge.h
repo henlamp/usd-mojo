@@ -116,9 +116,6 @@ USDM_API uint64_t usdm_scene_paths(uint64_t h, int32_t kind) noexcept {
         return result;
     });
 }
-USDM_API uint64_t usdm_scene_transforms(uint64_t h) noexcept {
-    return protect_owned([&] { return domain_value(VtValue(scene_owner(h).transforms)); });
-}
 USDM_API uint64_t usdm_scene_value(uint64_t h, const char *path, const char *name, double t, int32_t d) noexcept {
     return protect_owned([&] {
         auto p = scene_owner(h).frozen->GetPrimAtPath(prim_path(path));

@@ -384,30 +384,39 @@ USDM_API uint64_t usdm_meta_value(uint64_t h) noexcept {
         return result;
     });
 }
+namespace {
+// The SDK stores any type here, but writers and readers expect the registered one.
+VtValue coerce_metadata(const TfToken &key, VtValue value) {
+    const auto *field = SdfSchema::GetInstance().GetFieldDefinition(key);
+    if (!field || field->GetFallbackValue().IsEmpty() ||
+        field->GetFallbackValue().GetType() == value.GetType())
+        return value;
+    const auto given = value;
+    value = VtValue::CastToTypeOf(value, field->GetFallbackValue());
+    // Casts to integers and booleans truncate; only accept exact numbers.
+    const bool integral = value.IsHolding<bool>() || value.IsHolding<int>() ||
+                          value.IsHolding<unsigned int>() || value.IsHolding<int64_t>() ||
+                          value.IsHolding<uint64_t>();
+    if (integral && VtValue::CastToTypeOf(value, given) != given)
+        value = VtValue();
+    require(!value.IsEmpty(), "Metadata has another type: " + key.GetString(),
+            ErrorKind::TypeMismatch);
+    return value;
+}
+}
 USDM_API int32_t usdm_meta_write(uint64_t h, const char *path, const char *name, const char *key, const char *dict, uint64_t metadata, int32_t clear) noexcept {
     return protect([&] {
         require(path && name && key && *key && dict && (clear == 0 || clear == 1), "Invalid metadata authoring arguments");
         require(!*name || *path, "Attribute metadata requires a prim path");
+        const TfToken token(key);
         VtValue value;
-        if (!clear) value = meta_owner(metadata).value;
-        // The SDK stores any type here, but writers and readers expect the registered one.
-        const auto *field = SdfSchema::GetInstance().GetFieldDefinition(TfToken(key));
-        if (!clear && !*dict && field && !field->GetFallbackValue().IsEmpty() &&
-            field->GetFallbackValue().GetType() != value.GetType()) {
-            const auto given = value;
-            value = VtValue::CastToTypeOf(value, field->GetFallbackValue());
-            // Casts to integers and booleans truncate; only accept exact numbers.
-            const bool integral = value.IsHolding<bool>() || value.IsHolding<int>() ||
-                                  value.IsHolding<unsigned int>() || value.IsHolding<int64_t>() ||
-                                  value.IsHolding<uint64_t>();
-            if (integral && VtValue::CastToTypeOf(value, given) != given)
-                value = VtValue();
-            require(!value.IsEmpty(), std::string("Metadata has another type: ") + key,
-                    ErrorKind::TypeMismatch);
+        if (!clear) {
+            value = meta_owner(metadata).value;
+            if (!*dict) value = coerce_metadata(token, std::move(value));
         }
         auto edit = [&](auto &&object) {
-            if (*dict) return clear ? object.ClearMetadataByDictKey(TfToken(key), TfToken(dict)) : object.SetMetadataByDictKey(TfToken(key), TfToken(dict), value);
-            return clear ? object.ClearMetadata(TfToken(key)) : object.SetMetadata(TfToken(key), value);
+            if (*dict) return clear ? object.ClearMetadataByDictKey(token, TfToken(dict)) : object.SetMetadataByDictKey(token, TfToken(dict), value);
+            return clear ? object.ClearMetadata(token) : object.SetMetadata(token, value);
         };
         bool ok;
         if (!*path) ok = edit(*owner(h).stage);
@@ -486,9 +495,19 @@ USDM_API uint64_t usdm_layer_metadata(uint64_t h, const char *path, const char *
 USDM_API int32_t usdm_layer_set_metadata(uint64_t h, const char *path, const char *key, uint64_t metadata, int32_t clear) noexcept {
     return protect([&] {
         require(key && *key && (clear == 0 || clear == 1), "Invalid layer field arguments");
+        const TfToken token(key);
+        const auto &schema = SdfSchema::GetInstance();
+        require(!schema.HoldsChildren(token), "Cannot edit child list field directly: " + token.GetString());
         auto spec = editor_spec(h, path);
-        if (clear) spec->ClearInfo(TfToken(key));
-        else spec->SetInfo(TfToken(key), meta_owner(metadata).value);
+        const bool registered = schema.GetFieldDefinition(token) != nullptr;
+        if (clear) {
+            if (registered) spec->ClearInfo(token);
+            else spec->GetLayer()->EraseField(spec->GetPath(), token);
+        } else {
+            const auto value = coerce_metadata(token, meta_owner(metadata).value);
+            if (registered) spec->SetInfo(token, value);
+            else spec->GetLayer()->SetField(spec->GetPath(), token, value);
+        }
         return int32_t(0);
     }, int32_t(-1));
 }

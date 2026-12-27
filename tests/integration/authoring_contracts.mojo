@@ -20,6 +20,7 @@ from usd_mojo import (
     block_value_at,
     clear_attribute_values,
     clear_clip_set,
+    clear_layer_field,
     clip_sets,
     composition_arcs,
     expand_population_mask,
@@ -29,6 +30,7 @@ from usd_mojo import (
     save_layers,
     set_clip_set,
     set_connections,
+    set_layer_field,
     set_local_matrices,
     set_metadata,
     set_values,
@@ -389,8 +391,32 @@ def check_sdk_agreement(directory: String) raises:
     assert_true("foo" in content.field_names("/World"))
     assert_true("primChildren" not in content.field_names("/World"))
     _ = Metadata(content, "foo", path="/World")
+    set_layer_field(content, "metersPerUnit", Metadata(Value.floating("float", [0.25])))
+    set_layer_field(content, "bar", Metadata(Value.text("string", ["baz"])), path="/World")
+    assert_true("bar" in content.field_names("/World"))
+    clear_layer_field(content, "bar", path="/World")
+    assert_true("bar" not in content.field_names("/World"))
+    var field_rejected = 0
+    try:
+        set_layer_field(content, "metersPerUnit", Metadata(Value.text("string", ["wide"])))
+    except e:
+        if e.kind == UsdErrorKind.type_mismatch:
+            field_rejected += 1
+    try:
+        set_layer_field(content, "framePrecision", Metadata(Value.floating("double", [2.7])))
+    except e:
+        if e.kind == UsdErrorKind.type_mismatch:
+            field_rejected += 1
+    try:
+        set_layer_field(content, "primChildren", Metadata(Value.text("token[]", ["X"])), path="/World")
+    except e:
+        if e.kind == UsdErrorKind.invalid_argument:
+            field_rejected += 1
+    assert_equal(field_rejected, 3)
     content.save()
     var vendor = Stage(directory + "/vendor.usda")
+    vendor.set_float("/World", "material:bindingCustom", 1.0)
+    assert_true("custom double material:bindingCustom" in Layer(vendor).content())
     assert_equal(len(read_primvar(vendor, "/World/Flat", "st").indices), 0)
     # Paths inside a value are mapped through a reference like any other path.
     var part = Layer(directory + "/part.usda", create=True)

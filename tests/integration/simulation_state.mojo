@@ -226,7 +226,20 @@ def check_column_writer(filename: String, output: String) raises:
         rejected += 1
         assert_equal(e.kind, UsdErrorKind.invalid_argument)
         assert_true(joints[1] in e.message)
-    assert_equal(rejected, 7)
+    # A stronger layer with time samples only still hides sampled writes after a default write.
+    EditTarget(stage, session).apply(stage)
+    create_attribute(stage, joints[1], "vendor:sampled", "float")
+    stage.set_float(joints[1], "vendor:sampled", 5, TimeCode.at(1))
+    root.apply(stage)
+    var sampled_hidden = ColumnWriter(stage, joints, "vendor:sampled", "float")
+    sampled_hidden.write(stage, ImmSpan(values))
+    try:
+        sampled_hidden.write(stage, ImmSpan(values), TimeCode.at(1))
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+        assert_true(joints[1] in e.message)
+    assert_equal(rejected, 8)
 
 
 def poses(
@@ -358,7 +371,30 @@ def check_poses(filename: String, output: String) raises:
     except e:
         rejected += 1
         assert_equal(e.kind, UsdErrorKind.invalid_argument)
-    assert_equal(rejected, 7)
+    # Stronger time samples only on a pose op still hide sampled writes after a default write.
+    EditTarget(stage, session).apply(stage)
+    set_values(
+        stage,
+        [
+            AttributeEdit(
+                "/World/Cart/Load",
+                "xformOp:translate:usd_mojo",
+                Value.floating("double3", [9, 9, 9]),
+                TimeCode.at(1),
+            )
+        ],
+    )
+    root.apply(stage)
+    var sampled_pose = PoseWriter(stage, ["/World/Cart/Load"])
+    sampled_pose.write(stage, ImmSpan(p)[0:3], ImmSpan(q)[0:4])
+    try:
+        sampled_pose.write(
+            stage, ImmSpan(p)[0:3], ImmSpan(q)[0:4], TimeCode.at(1)
+        )
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    assert_equal(rejected, 8)
 
     # A recording on a cart that moves by itself, checked again by the SDK.
     var recording = Stage(filename)
@@ -433,7 +469,12 @@ def check_instances(filename: String, output: String) raises:
     assert_almost_equal(moved.scales()[6], 2, atol=1e-5)
     # The static post stays where it was.
     near(moved.positions()[4], 5)
-    assert_equal(len(InstancedPhysics(stage, "/World/Field/Grass")), 0)
+    var grass = InstancedPhysics(stage, "/World/Field/Grass")
+    assert_equal(len(grass), 0)
+    var grass_before = Layer(stage).content()
+    var empty_f: List[Float32] = []
+    grass.write(stage, ImmSpan(empty_f), ImmSpan(empty_f))
+    assert_equal(Layer(stage).content(), grass_before)
     var rejected = 0
     var readable = 0
     # Unreadable prototypes fail instead of giving no rows.

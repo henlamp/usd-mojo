@@ -241,10 +241,12 @@ void write_instances(InstancedOwner &o, const std::vector<double> &p, const std:
             "Point instancer arrays changed their extent", ErrorKind::InvalidData);
     const auto to_local = inverse_or_raise(instancer_world(instancer.GetPrim(), time), o.path);
     std::vector<int32_t> writer(count, -1);
+    bool any_body = false;
     for (size_t i = 0; i < o.rows.size(); ++i) {
         const auto &row = o.rows[i];
         if (!row.body)
             continue;
+        any_body = true;
         require(size_t(row.instance) < count, "Point instancer lost instances", ErrorKind::InvalidData);
         const auto where = "Instance " + std::to_string(row.instance) + " of <" + o.path.GetString() + "> ";
         require(writer[row.instance] < 0,
@@ -267,6 +269,8 @@ void write_instances(InstancedOwner &o, const std::vector<double> &p, const std:
         positions[row.instance] = GfVec3f(placed.ExtractTranslation());
         rotations[row.instance] = GfQuatf(linear.ExtractRotationQuat().GetNormalized());
     }
+    if (!any_body)
+        return;
     // orientationsf hides orientations at every time, so take all its values over.
     if (!instancer.UsesOrientationsf()) {
         const auto old = instancer.GetOrientationsAttr();

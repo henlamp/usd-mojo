@@ -87,11 +87,15 @@ struct ArticulationSnapshot(Movable):
         return self._view[.int32](1)
 
     def body0(self) -> ImmSpan[Int32, origin_of(self)]:
-        """First body index per joint, or -1 for the world."""
+        """First body index per joint, -1 for the world, or -2 for an external
+        body on an excluded joint.
+        """
         return self._view[.int32](2)
 
     def body1(self) -> ImmSpan[Int32, origin_of(self)]:
-        """Second body index per joint, or -1 for the world."""
+        """Second body index per joint, -1 for the world, or -2 for an external
+        body on an excluded joint.
+        """
         return self._view[.int32](3)
 
     def axes(self) -> ImmSpan[Int32, origin_of(self)]:

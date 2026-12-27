@@ -182,9 +182,12 @@ TfToken attr_name(const char *name) {
 }
 // USD defines these namespaces itself, so its own tools author them as not custom.
 bool custom_name(const TfToken &name) {
+    const auto &text = name.GetString();
+    if (text == "material:binding")
+        return false;
     for (const char *prefix : {"xformOp:", "primvars:", "inputs:", "outputs:", "collection:",
-                               "material:binding"})
-        if (TfStringStartsWith(name.GetString(), prefix))
+                               "material:binding:"})
+        if (TfStringStartsWith(text, prefix))
             return false;
     return true;
 }
@@ -446,17 +449,6 @@ struct TextOwner {
     std::string text;
 };
 } // namespace
-// ABI 1 compatibility for previously compiled source consumers.
-USDM_API int64_t usdm_text(uint64_t handle, const char *path, int32_t kind,
-                           const char *name, double time, int32_t is_default,
-                           char *destination, int64_t capacity) noexcept {
-    return protect(
-        [&]() {
-            return copy_text(text_query(handle, path, kind, name, time, is_default),
-                             destination, capacity);
-        },
-        int64_t(-1));
-}
 USDM_API uint64_t usdm_text_snapshot(uint64_t h, const char *path, int32_t kind,
                                      const char *name, double time,
                                      int32_t is_default) noexcept {
@@ -479,11 +471,6 @@ USDM_API int64_t usdm_snapshot_text_size(uint64_t h) noexcept {
 }
 USDM_API void usdm_text_close(uint64_t h) noexcept {
     delete reinterpret_cast<TextOwner *>(h);
-}
-USDM_API int64_t usdm_text_size(uint64_t handle, const char *path, int32_t kind,
-                                const char *name, double time,
-                                int32_t is_default) noexcept {
-    return usdm_text(handle, path, kind, name, time, is_default, nullptr, 0);
 }
 USDM_API int32_t usdm_read_float(uint64_t handle, const char *path, const char *name,
                                  double time, int32_t is_default,
@@ -814,20 +801,6 @@ USDM_API int32_t usdm_array_copy(uint64_t handle, double *result,
 USDM_API void usdm_mesh_close(uint64_t handle) noexcept {
     delete reinterpret_cast<MeshOwner *>(handle);
 }
-USDM_API int64_t usdm_mesh_size(uint64_t handle, int32_t field) noexcept {
-    return protect(
-        [&]() -> int64_t {
-            const auto &mesh = mesh_owner(handle);
-            if (field == 0)
-                return static_cast<int64_t>(mesh.points.size()) * 3;
-            if (field == 1)
-                return static_cast<int64_t>(mesh.counts.size());
-            if (field == 2)
-                return static_cast<int64_t>(mesh.indices.size());
-            throw std::runtime_error("Unknown mesh field");
-        },
-        int64_t(-1));
-}
 USDM_API int32_t usdm_mesh_metadata(uint64_t handle, uint64_t *fields,
                                     int64_t size) noexcept {
     return protect(
@@ -852,27 +825,6 @@ USDM_API int32_t usdm_mesh_metadata(uint64_t handle, uint64_t *fields,
             return int32_t(0);
         },
         int32_t(-1));
-}
-
-// Borrowed addresses are valid only while their owning snapshot remains alive.
-USDM_API uint64_t usdm_mesh_data(uint64_t handle, int32_t kind) noexcept {
-    return protect(
-        [&]() {
-            const auto &mesh = mesh_owner(handle);
-            static_assert(sizeof(GfVec3f) == 3 * sizeof(float),
-                          "Packed xyz layout required");
-            const void *data = nullptr;
-            if (kind == 0)
-                data = mesh.points.cdata();
-            else if (kind == 1)
-                data = mesh.counts.cdata();
-            else if (kind == 2)
-                data = mesh.indices.cdata();
-            else
-                throw BridgeError(ErrorKind::Internal, "Unknown mesh field");
-            return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(data));
-        },
-        uint64_t(0));
 }
 
 namespace {

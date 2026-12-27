@@ -70,19 +70,23 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
     lib.usdm_stage_open.restype = handle
     lib.usdm_stage_close.argtypes = [handle]
     lib.usdm_stage_close.restype = None
-    lib.usdm_text.argtypes = [
+    lib.usdm_text_snapshot.argtypes = [
         handle,
         text,
         i32,
         text,
         ctypes.c_double,
         i32,
-        ctypes.c_void_p,
-        i64,
     ]
-    lib.usdm_text.restype = i64
+    lib.usdm_text_snapshot.restype = handle
+    lib.usdm_snapshot_text.argtypes = [handle, ctypes.c_void_p, i64]
+    lib.usdm_snapshot_text.restype = i64
+    lib.usdm_text_close.argtypes = [handle]
+    lib.usdm_text_close.restype = None
     lib.usdm_mesh_snapshot.argtypes = [handle, text, ctypes.c_double, i32]
     lib.usdm_mesh_snapshot.restype = handle
+    lib.usdm_mesh_metadata.argtypes = [handle, ctypes.POINTER(handle), i64]
+    lib.usdm_mesh_metadata.restype = i32
     lib.usdm_mesh_copy.argtypes = [
         handle,
         ctypes.c_void_p,
@@ -95,8 +99,6 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
     lib.usdm_mesh_copy.restype = i32
     lib.usdm_mesh_close.argtypes = [handle]
     lib.usdm_mesh_close.restype = None
-    lib.usdm_mesh_data.argtypes = [handle, i32]
-    lib.usdm_mesh_data.restype = handle
     lib.usdm_mesh_batch_open.argtypes = [
         handle,
         text,
@@ -139,12 +141,22 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
     try:
         # Too-small buffers must fail before touching caller storage.
         guard = ctypes.create_string_buffer(b"sentinel")
-        assert lib.usdm_text(stage, b"", 0, b"", 0, 1, guard, 1) == -1
-        assert guard.value == b"sentinel"
-        assert lib.usdm_text(stage, b"", 0, b"", 0, 1, None, -1) == -1
+        text_handle = lib.usdm_text_snapshot(stage, b"", 0, b"", 0, 1)
+        assert text_handle
+        try:
+            assert lib.usdm_snapshot_text(text_handle, guard, 1) == -1
+            assert guard.value == b"sentinel"
+            assert lib.usdm_snapshot_text(text_handle, None, -1) == -1
+        finally:
+            lib.usdm_text_close(text_handle)
         snapshot = lib.usdm_mesh_snapshot(stage, b"/World/Robot/Triangle", 0, 1)
         assert snapshot
         try:
+            mesh_fields = (handle * 6)(*([123] * 6))
+            assert lib.usdm_mesh_metadata(snapshot, mesh_fields, 5) == -1
+            assert list(mesh_fields) == [123] * 6
+            assert lib.usdm_mesh_metadata(snapshot, None, 6) == -1
+            assert lib.usdm_mesh_metadata(snapshot, mesh_fields, 6) == 0
             assert lib.usdm_mesh_copy(snapshot, guard, 1, None, 0, None, 0) == -1
             assert guard.value == b"sentinel"
             # Foreign spans can bypass compiler alias tracking; reject all writes.
@@ -153,7 +165,7 @@ def abi_boundaries(library: Path, fixture: Path, directory: Path) -> None:
             assert lib.usdm_mesh_copy(snapshot, cells, 9, cells, 1, indices, 3) == -1
             assert list(cells) == [123] * 12 and list(indices) == [123] * 3
             counts = (ctypes.c_int32 * 1)(123)
-            address = lib.usdm_mesh_data(snapshot, 0)
+            address = mesh_fields[3]
             assert address
             assert lib.usdm_mesh_copy(snapshot, address, 9, counts, 1, indices, 3) == -1
             assert lib.usdm_error_kind() == 1

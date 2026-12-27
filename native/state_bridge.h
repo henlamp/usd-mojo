@@ -14,7 +14,7 @@ struct BoundAttributes {
     SdfLayerOffset to_layer;
     std::vector<UsdPrim> prims;
     std::vector<AttributeEditOwner> attributes;
-    bool bound = false;
+    bool bound = false, checked_default = false, checked_sampled = false;
 
     void add(const UsdPrim &p, const TfToken &name, const SdfValueTypeName &type,
              SdfVariability variability = SdfVariabilityVarying) {
@@ -27,6 +27,7 @@ struct BoundAttributes {
         prims.push_back(p);
         attributes.push_back(std::move(edit));
     }
+    bool &checked(UsdTimeCode time) { return time.IsDefault() ? checked_default : checked_sampled; }
     // Returns whether locations were resolved anew.
     bool prepare() {
         // Cleared or reloaded layers drop specs, also those written only once.
@@ -37,6 +38,8 @@ struct BoundAttributes {
         if (bound && alive && layer && target == stage->GetEditTarget())
             return false;
         bound = false;
+        checked_default = false;
+        checked_sampled = false;
         target = stage->GetEditTarget();
         layer = editable_layer(target);
         to_layer = target.GetMapFunction().GetTimeOffset().GetInverse();
@@ -83,6 +86,8 @@ template <class F> void complete_or_unbind(BoundAttributes &binding, F &&f) {
         f();
     } catch (...) {
         binding.bound = false;
+        binding.checked_default = false;
+        binding.checked_sampled = false;
         throw;
     }
 }
@@ -133,7 +138,7 @@ bool write_column(ColumnWriterOwner &w, const void *data, UsdTimeCode time) {
         if constexpr (std::is_same_v<T, bool>)
             for (size_t i = 0; i < rows; ++i)
                 require(in[i] <= 1, "Boolean components must be 0 or 1");
-        const bool first = w.binding.prepare();
+        const bool verify = w.binding.prepare() || !w.binding.checked(time);
         {
             SdfChangeBlock changes;
             for (size_t i = 0; i < rows; ++i) {
@@ -143,12 +148,14 @@ bool write_column(ColumnWriterOwner &w, const void *data, UsdTimeCode time) {
                 w.binding.write(i, value, time);
             }
         }
-        if (first)
+        if (verify) {
             for (size_t i = 0; i < rows; ++i)
                 require(w.binding.effective(i, time),
                         "A stronger opinion hides the value written to <" +
                             w.binding.attributes[i].scene_path.GetString() + "." +
                             w.binding.attributes[i].name.GetString() + ">");
+            w.binding.checked(time) = true;
+        }
         return true;
     }
 }
@@ -321,7 +328,8 @@ void author_poses(PoseWriterOwner &w, const std::vector<GfMatrix4d> &rigid, UsdT
             w.binding.write(row.order, order, UsdTimeCode::Default());
         }
     }
-    if (!first)
+    const bool verify = first || !w.binding.checked(time);
+    if (!verify)
         return;
     UsdGeomXformCache cache(time);
     for (size_t i = 0; i < w.rows.size(); ++i) {
@@ -343,6 +351,7 @@ void author_poses(PoseWriterOwner &w, const std::vector<GfMatrix4d> &rigid, UsdT
                                1e-5 * size[k / 12];
         require(same, "A stronger opinion hides the pose written to <" + w.paths[i].GetString() + ">");
     }
+    w.binding.checked(time) = true;
 }
 } // namespace
 
