@@ -301,9 +301,23 @@ void write_instances(InstancedOwner &o, const std::vector<double> &p, const std:
             require(a.Set(VtValue(SdfValueBlock()), time) && !a.Get(&old, time),
                     "Cannot remove outdated velocities <" + a.GetPath().GetString() + ">");
     }
+    const auto target = o.stage->GetEditTarget();
+    const auto layer = target.GetLayer();
+    auto effective_attr = [&](const UsdAttribute &a) {
+        const auto expected = target.MapToSpecPath(a.GetPath());
+        for (const auto &spec : a.GetPropertyStack(time)) {
+            const bool sampled = !time.IsDefault() && (spec->HasField(SdfFieldKeys->TimeSamples) ||
+                                                       spec->HasField(SdfFieldKeys->Spline));
+            if (sampled || spec->HasField(SdfFieldKeys->Default))
+                return spec->GetLayer() == layer && spec->GetPath() == expected;
+        }
+        return false;
+    };
     VtVec3fArray stored;
     VtQuatfArray turned;
-    require(instancer.GetPositionsAttr().Get(&stored, time) && stored == positions &&
+    require(effective_attr(instancer.GetPositionsAttr()) &&
+                effective_attr(instancer.GetOrientationsfAttr()) &&
+                instancer.GetPositionsAttr().Get(&stored, time) && stored == positions &&
                 instancer.GetOrientationsfAttr().Get(&turned, time) && turned == rotations &&
                 instancer.UsesOrientationsf(),
             "A stronger opinion hides the poses written to <" +

@@ -798,6 +798,88 @@ def check_materials(filename: String) raises:
     assert_true(rejected)
 
 
+def check_edge_cases(filename: String, directory: String) raises:
+    var edge_file = String(directory, "/edge_cases.usda")
+    var layer = Layer(edge_file, create=True)
+    layer.replace_content(
+        '#usda 1.0\n'
+        'def DistantLight "NanLamp"\n{\n'
+        "    bool inputs:enableColorTemperature = true\n"
+        "    float inputs:colorTemperature = None\n"
+        "}\n"
+        'def Camera "Cam"\n{\n'
+        "    float horizontalAperture = 24\n"
+        "    float verticalAperture = 16\n"
+        "}\n"
+        'def RenderProduct "BlockedAspect"\n{\n'
+        "    rel camera = </Cam>\n"
+        "    int2 resolution = (640, 480)\n"
+        "    float pixelAspectRatio = None\n"
+        "}\n"
+        'def Xform "Uniform"\n{\n'
+        "    custom uniform float fixed = 1\n"
+        "}\n"
+    )
+    layer.save()
+    var stage = Stage(edge_file)
+    # Blocked colorTemperature must produce NaN emission without crashing.
+    var lamp = read_light(stage, "/NanLamp")
+    assert_true(lamp.enable_color_temperature)
+    assert_true(isnan(lamp.color_temperature))
+    assert_true(isnan(lamp.emission.x))
+    assert_true(isnan(lamp.emission.y))
+    assert_true(isnan(lamp.emission.z))
+    # Blocked pixelAspectRatio must stay initialized at the USD default 1.0.
+    var product = read_render_product(stage, "/BlockedAspect")
+    near(product.pixel_aspect_ratio, 1.0)
+    assert_true(product.horizontal_aperture > 0)
+    # Time samples on uniform attributes must be rejected before mutating.
+    var rejected = 0
+    var writer = ColumnWriter(stage, [String("/Uniform")], "fixed", "float")
+    var one: List[Float32] = [2]
+    try:
+        writer.write(stage, ImmSpan(one), TimeCode.at(1))
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    try:
+        set_values(
+            stage,
+            [
+                AttributeEdit(
+                    "/Uniform",
+                    "fixed",
+                    Value.floating("float", [3]),
+                    TimeCode.at(2),
+                )
+            ],
+        )
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    near(stage.read_float("/Uniform", "fixed"), 1.0)
+    # Writing an identical instancer pose below a stronger session opinion must raise.
+    var inst_stage = Stage(filename)
+    var crates = InstancedPhysics(inst_stage, "/World/Field/Crates")
+    var p = List[Float64]()
+    var q = List[Float64]()
+    for x in crates.positions():
+        p.append(x)
+    for x in crates.orientations():
+        q.append(x)
+    var root = EditTarget(inst_stage)
+    var session = Layer(inst_stage, session=True)
+    EditTarget(inst_stage, session).apply(inst_stage)
+    crates.write(inst_stage, ImmSpan(p), ImmSpan(q))
+    root.apply(inst_stage)
+    try:
+        crates.write(inst_stage, ImmSpan(p), ImmSpan(q))
+    except e:
+        rejected += 1
+        assert_equal(e.kind, UsdErrorKind.invalid_argument)
+    assert_equal(rejected, 3)
+
+
 def main() raises:
     var filename = String(argv()[1])
     var directory = String(argv()[2])
@@ -811,4 +893,5 @@ def main() raises:
     check_rendering(filename)
     check_products(String(directory, "/products.usda"))
     check_materials(filename)
+    check_edge_cases(filename, directory)
     print("PASS simulation columns, state, instances, rendering and materials")

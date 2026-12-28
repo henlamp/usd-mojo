@@ -5,7 +5,7 @@ from std.collections import ImmSpan
 from std.ffi import c_int, external_call
 from .stage import Stage, TimeCode, _validate_time
 from .errors import UsdError
-from ._bridge import _c_bytes, _check, _error, _StringsOwner
+from ._bridge import _check, _error, _StringsOwner
 
 
 def _pose_dtype[dtype: DType]() raises UsdError -> Bool:

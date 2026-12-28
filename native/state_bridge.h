@@ -65,6 +65,11 @@ struct BoundAttributes {
         else
             layer->SetTimeSample(edit.spec_path, to_layer * time.GetValue(), value);
     }
+    void require_sample_time(UsdTimeCode time) const {
+        if (!time.IsDefault())
+            require(std::isfinite(to_layer * time.GetValue()),
+                    "Edit target time mapping is not invertible");
+    }
     // Comparing values would accept a hidden write that happens to repeat the
     // current value, so look at which layer the composed value comes from.
     bool effective(size_t i, UsdTimeCode time) const {
@@ -139,6 +144,19 @@ bool write_column(ColumnWriterOwner &w, const void *data, UsdTimeCode time) {
             for (size_t i = 0; i < rows; ++i)
                 require(in[i] <= 1, "Boolean components must be 0 or 1");
         const bool verify = w.binding.prepare() || !w.binding.checked(time);
+        w.binding.require_sample_time(time);
+        if (!time.IsDefault())
+            for (const auto &attr : w.binding.attributes)
+                require(attr.variability != SdfVariabilityUniform,
+                        "Cannot author time samples on uniform attribute <" +
+                            attr.scene_path.GetString() + "." + attr.name.GetString() + ">");
+        if constexpr (std::is_same_v<T, SdfTimeCode>)
+            for (size_t i = 0; i < rows; ++i) {
+                require(std::isfinite(in[i]), "TimeCode value must be finite",
+                        ErrorKind::InvalidData);
+                require(std::isfinite(w.binding.to_layer * in[i]),
+                        "Edit target time mapping is not invertible");
+            }
         {
             SdfChangeBlock changes;
             for (size_t i = 0; i < rows; ++i) {
@@ -250,6 +268,7 @@ void write_poses(PoseWriterOwner &w, const std::vector<double> &p, const std::ve
     }
     refresh_nodes(w);
     const bool first = w.binding.prepare();
+    w.binding.require_sample_time(time);
     // The new operations replace the old ones at the default time too. Without a
     // default value there, a recording would move the prims to their parents' origin.
     // Look at the target layer only, so that it stays complete without weaker layers.
@@ -261,9 +280,13 @@ void write_poses(PoseWriterOwner &w, const std::vector<double> &p, const std::ve
             const auto &row = w.rows[i];
             const auto &p = w.nodes[row.node].prim;
             before[i] = rigid_part(cache.GetLocalToWorldTransform(p));
-            missing = missing || !w.binding.layer->HasField(
-                                     w.binding.attributes[row.translate].spec_path,
-                                     SdfFieldKeys->Default);
+            missing = missing ||
+                      !w.binding.layer->HasField(
+                          w.binding.attributes[row.translate].spec_path,
+                          SdfFieldKeys->Default) ||
+                      !w.binding.layer->HasField(
+                          w.binding.attributes[row.orient].spec_path,
+                          SdfFieldKeys->Default);
         }
         if (missing)
             author_poses(w, before, UsdTimeCode::Default(), true);

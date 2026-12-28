@@ -122,16 +122,24 @@ bool fill_column(ColumnOwner &o, const VtValue &sample, bool array,
         if (state != Missing && !a.Get(&value, time))
             state = Missing;
         if (array) {
-            if (state != Missing)
-                for (const auto &item : value.Get<VtArray<T>>()) {
+            if (state != Missing) {
+                require(value.IsHolding<VtArray<T>>(),
+                        "Attribute <" + a.GetPath().GetString() + "> does not hold " + o.type,
+                        ErrorKind::TypeMismatch);
+                for (const auto &item : value.UncheckedGet<VtArray<T>>()) {
                     append_component(o, item);
                     ++elements;
                 }
+            }
         } else {
             if (state == Missing)
                 append_missing<T>(o);
-            else
-                append_component(o, value.Get<T>());
+            else {
+                require(value.IsHolding<T>(),
+                        "Attribute <" + a.GetPath().GetString() + "> does not hold " + o.type,
+                        ErrorKind::TypeMismatch);
+                append_component(o, value.UncheckedGet<T>());
+            }
             ++elements;
         }
         o.states.push_back(state);

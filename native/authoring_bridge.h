@@ -165,6 +165,9 @@ USDM_API int32_t usdm_batch_apply(uint64_t h, uint64_t batch) noexcept {
             auto p = stage->GetPrimAtPath(edit.scene_path);
             require(bool(p), "Batch prim does not exist", ErrorKind::NotFound);
             bind_attribute(edit, p, target, layer);
+            require(edit.time.IsDefault() || edit.variability != SdfVariabilityUniform,
+                    "Cannot author time samples on uniform attribute <" +
+                        edit.scene_path.GetString() + "." + edit.name.GetString() + ">");
             auto inserted = types.emplace(edit.spec_path, edit.type);
             require(inserted.second || inserted.first->second == edit.type, "Batch contains conflicting attribute types");
         }

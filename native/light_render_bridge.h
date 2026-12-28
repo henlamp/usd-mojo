@@ -65,11 +65,13 @@ SdfPath first_target(const UsdRelationship &relationship) {
 // Same rules as UsdRenderComputeSpec, for products no settings prim lists.
 void conform_aspect(const TfToken &policy, const GfVec2i &resolution, GfVec2f &aperture,
                     float &pixel_aspect) {
-    if (resolution[0] <= 0 || resolution[1] <= 0 || aperture[0] <= 0 || aperture[1] <= 0)
+    if (!(resolution[0] > 0 && resolution[1] > 0 && std::isfinite(aperture[0]) &&
+          aperture[0] > 0 && std::isfinite(aperture[1]) && aperture[1] > 0 &&
+          std::isfinite(pixel_aspect) && pixel_aspect > 0))
         return;
     const float image = pixel_aspect * float(resolution[0]) / float(resolution[1]);
     const float camera = aperture[0] / aperture[1];
-    if (image <= 0)
+    if (!(std::isfinite(image) && image > 0 && std::isfinite(camera) && camera > 0))
         return;
     const auto width = [&] { aperture[0] = aperture[1] * image; };
     const auto height = [&] { aperture[1] = aperture[0] / image; };
@@ -88,6 +90,7 @@ UsdRenderSpec::Product read_product(const UsdRenderProduct &product, UsdTimeCode
     UsdRenderSpec::Product result;
     result.renderProductPath = product.GetPath();
     result.cameraPath = first_target(product.GetCameraRel());
+    result.pixelAspectRatio = 1.0f;
     product.GetProductTypeAttr().Get(&result.type, time);
     product.GetProductNameAttr().Get(&result.name, time);
     product.GetResolutionAttr().Get(&result.resolution, time);
@@ -148,9 +151,14 @@ USDM_API uint64_t usdm_light_read(uint64_t h, const char *path, double t, int32_
         const auto tinted = number_input(p, "inputs:enableColorTemperature", time);
         const auto temperature = number_input(p, "inputs:colorTemperature", time);
         auto emission = color * intensity * std::exp2(exposure);
-        if (tinted == 1)
-            emission = GfCompMult(emission,
-                                  GfVec3d(UsdLuxBlackbodyTemperatureAsRgb(float(temperature))));
+        if (tinted == 1) {
+            // OpenUSD's blackbody table lookup segfaults on NaN temperatures.
+            if (std::isnan(temperature))
+                emission = GfVec3d(std::numeric_limits<double>::quiet_NaN());
+            else
+                emission = GfCompMult(
+                    emission, GfVec3d(UsdLuxBlackbodyTemperatureAsRgb(float(temperature))));
+        }
         add_vector(o, color);
         add_vector(o, emission);
         for (const double value : {intensity, exposure, tinted, temperature})

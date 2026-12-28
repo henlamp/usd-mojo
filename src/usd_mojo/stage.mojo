@@ -7,7 +7,7 @@ read-only mesh views borrow an explicit snapshot owner.
 One stage must not be accessed concurrently. Matrix storage and units retain
 USD conventions, allowing applications to choose their own conversions.
 """
-from .errors import UsdError, UsdErrorKind
+from .errors import UsdError
 from ._bridge import (
     _c_bytes,
     _error,
