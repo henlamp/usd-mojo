@@ -69,15 +69,24 @@ def _packed_metadata[
     return info^
 
 
+def _unsafe_imm_span[
+    T: AnyType, origin: ImmOrigin
+](address: UInt64, length: Int) -> ImmSpan[T, origin]:
+    # Callers must supply the origin of the native allocation's owner.
+    if length == 0:
+        return ImmSpan[T, origin]()
+    return ImmSpan(
+        unsafe_ptr=Pointer[T, origin](unsafe_from_address=Int(address)),
+        length=length,
+    )
+
+
 def _unsafe_packed_view[
     dtype: DType, n: Int, origin: ImmOrigin
 ](info: Array[UInt64, n], index: Int) -> ImmSpan[Scalar[dtype], origin]:
     # Callers must supply the origin of the native allocation's owner, not info.
-    return ImmSpan(
-        unsafe_ptr=Pointer[Scalar[dtype], origin](
-            unsafe_from_address=Int(info[2 * index])
-        ),
-        length=Int(info[2 * index + 1]),
+    return _unsafe_imm_span[Scalar[dtype], origin](
+        info[2 * index], Int(info[2 * index + 1])
     )
 
 

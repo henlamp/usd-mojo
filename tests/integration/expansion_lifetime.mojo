@@ -20,10 +20,10 @@ from usd_mojo import (
 def capture(stage: Stage, invalid_strings: List[String]) raises:
     var layer = Layer(stage)
     var metadata = Metadata()
-    var leaf = Metadata(Value.unsigned("uint64", [UInt64.MAX]))
+    var leaf = Metadata(Value.unsigned("uint64", [UInt64.max]))
     metadata.set("value", leaf)
     var child = Metadata(metadata, "value")
-    assert_equal(child.value().unsigned_integers[0], UInt64.MAX)
+    assert_equal(child.value().unsigned_integers[0], UInt64.max)
     var schema = SchemaSnapshot(stage, "/World/Mesh")
     assert_equal(len(schema.value("points").numbers), 9)
     var snapshot = SceneSnapshot(stage)

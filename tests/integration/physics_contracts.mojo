@@ -60,7 +60,7 @@ def main() raises:
     assert_equal(joint.upper_limit, Float64(45))
     assert_true(abs(joint.drive.damping - 100 * 3.141592653589793 / 180) < 1e-6)
     # Open limits survive a read-modify-write.
-    chain.set_float("/World/Shoulder", "physics:lowerLimit", Float64.MIN)
+    chain.set_float("/World/Shoulder", "physics:lowerLimit", Float64.min)
     joint = read_joint(chain, "/World/Shoulder")
     assert_true(not joint.has_limits and isinf(joint.lower_limit))
     chain.set_float("/World/Shoulder", "physics:lowerLimit", joint.lower_limit)

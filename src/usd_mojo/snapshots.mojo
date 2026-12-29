@@ -3,7 +3,6 @@
 """Bounded change invalidation and frozen, owned scenes for runtime handoff."""
 from std.ffi import c_int, external_call
 from std.collections import Array, ImmSpan
-from std.memory import Pointer
 from .stage import Stage, TimeCode, _validate_time
 from .errors import UsdError
 from .value import Value
@@ -14,6 +13,7 @@ from ._bridge import (
     _take_value,
     _error,
     _check,
+    _unsafe_imm_span,
 )
 
 
@@ -145,11 +145,8 @@ struct SceneSnapshot(Movable):
 
     def transforms(self) -> ImmSpan[Float64, origin_of(self)]:
         """Borrow 16 row-major world matrix values per path."""
-        return ImmSpan(
-            unsafe_ptr=Pointer[Float64, origin_of(self)](
-                unsafe_from_address=Int(self._address)
-            ),
-            length=self._count,
+        return _unsafe_imm_span[Float64, origin_of(self)](
+            self._address, self._count
         )
 
     def value(
@@ -274,11 +271,8 @@ struct RuntimeSceneCache(Movable):
 
     def transforms(self) -> ImmSpan[Float64, origin_of(self)]:
         """Borrow packed matrices until the cache is refreshed."""
-        return ImmSpan(
-            unsafe_ptr=Pointer[Float64, origin_of(self)](
-                unsafe_from_address=Int(self._address)
-            ),
-            length=self._count,
+        return _unsafe_imm_span[Float64, origin_of(self)](
+            self._address, self._count
         )
 
     def apply_changes(

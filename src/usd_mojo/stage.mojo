@@ -18,9 +18,9 @@ from ._bridge import (
     _make_value,
     _StringsOwner,
     _nonempty_lines,
+    _unsafe_imm_span,
 )
 from std.collections import Array, ImmSpan, MutSpan
-from std.memory import Pointer
 from std.ffi import c_int, external_call
 from std.math import isfinite
 from .values import Vector3, Quaternion, TransformData
@@ -1373,34 +1373,25 @@ struct MeshSnapshot(Movable):
 
     def points(self) raises UsdError -> ImmSpan[Float32, origin_of(self)]:
         """Borrow packed local XYZ points."""
-        var count = self._size(0)
-        var address = self._points_address
-        var pointer = Pointer[Float32, origin_of(self)](
-            unsafe_from_address=Int(address)
+        return _unsafe_imm_span[Float32, origin_of(self)](
+            self._points_address, self._size(0)
         )
-        return ImmSpan(unsafe_ptr=pointer, length=count)
 
     def face_vertex_counts(
         self,
     ) raises UsdError -> ImmSpan[Int32, origin_of(self)]:
         """Borrow the vertex count per polygon."""
-        var count = self._size(1)
-        var address = self._counts_address
-        var pointer = Pointer[Int32, origin_of(self)](
-            unsafe_from_address=Int(address)
+        return _unsafe_imm_span[Int32, origin_of(self)](
+            self._counts_address, self._size(1)
         )
-        return ImmSpan(unsafe_ptr=pointer, length=count)
 
     def face_vertex_indices(
         self,
     ) raises UsdError -> ImmSpan[Int32, origin_of(self)]:
         """Borrow the point indices of all polygons."""
-        var count = self._size(2)
-        var address = self._indices_address
-        var pointer = Pointer[Int32, origin_of(self)](
-            unsafe_from_address=Int(address)
+        return _unsafe_imm_span[Int32, origin_of(self)](
+            self._indices_address, self._size(2)
         )
-        return ImmSpan(unsafe_ptr=pointer, length=count)
 
     def copy_into(
         self,

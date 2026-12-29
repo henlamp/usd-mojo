@@ -58,6 +58,6 @@ breaking changes require a new minor version and migration instructions.
 Precompiled `.mojoc` files require the exact compiler. Another compiler needs a
 new package and acceptance run, even when source remains compatible.
 
-The pinned targets are OpenUSD 26.08 and Mojo 1.2.0 on macOS ARM64 and Linux
+The pinned targets are OpenUSD 26.08 and Mojo 1.3.0 on macOS ARM64 and Linux
 x86-64. SDK dependencies stay external. Package
 integrity and relocation checks do not establish support for another SDK build.

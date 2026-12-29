@@ -3,10 +3,9 @@
 """Native immutable numeric array views, without the generic Value conversion."""
 from std.ffi import c_int, external_call
 from std.collections import Array, ImmSpan
-from std.memory import Pointer
 from .stage import Stage, TimeCode, _validate_time
 from .errors import UsdError
-from ._bridge import _c_bytes, _error, _take_text, _check
+from ._bridge import _c_bytes, _error, _take_text, _check, _unsafe_imm_span
 
 
 def _component_kind[dtype: DType]() -> Int:
@@ -122,11 +121,8 @@ struct ArraySnapshot(Movable):
                 .type_mismatch,
                 "Requested component dtype differs from the USD array storage",
             )
-        return ImmSpan(
-            unsafe_ptr=Pointer[Scalar[dtype], origin_of(self)](
-                unsafe_from_address=Int(self._address)
-            ),
-            length=self._count,
+        return _unsafe_imm_span[Scalar[dtype], origin_of(self)](
+            self._address, self._count
         )
 
 

@@ -3,11 +3,17 @@
 """Dependency discovery, resolver-backed buffers and SDK USDZ packaging."""
 from std.collections import Array, ImmSpan
 from std.ffi import c_int, external_call
-from std.memory import Pointer
 from .stage import Stage
 from .resolver import ResolverContext
 from .errors import UsdError
-from ._bridge import _StringsOwner, _c_bytes, _error, _check, _take_strings
+from ._bridge import (
+    _StringsOwner,
+    _c_bytes,
+    _error,
+    _check,
+    _take_strings,
+    _unsafe_imm_span,
+)
 
 
 @fieldwise_init
@@ -153,9 +159,4 @@ struct AssetBatch(Movable):
                 )
             )
         )
-        return ImmSpan(
-            unsafe_ptr=Pointer[UInt8, origin_of(self)](
-                unsafe_from_address=Int(data[0])
-            ),
-            length=Int(data[1]),
-        )
+        return _unsafe_imm_span[UInt8, origin_of(self)](data[0], Int(data[1]))

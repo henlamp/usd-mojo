@@ -76,10 +76,11 @@ def transform_points_into(
     Coefficients are the 12-value layout returned by pack_affine32. All buffers
     belong to the supplied context; callers retain them until queued work ends.
     """
+    var target = ctx.copy().into_unknown_target()
     if (
-        points.context() != ctx
-        or coefficients.context() != ctx
-        or output.context() != ctx
+        points.context_unknown() != target
+        or coefficients.context_unknown() != target
+        or output.context_unknown() != target
     ):
         raise Error("Device buffers must share the transform context")
     if len(coefficients) != 12 or len(points) % 3 or len(output) != len(points):
@@ -131,7 +132,7 @@ struct DeviceSceneBuffers(Movable):
     Float32 for portable Metal/CUDA use. Buffers are ready on return.
     """
 
-    var _context: DeviceContext
+    var _context: DeviceContext[]
     var _paths: List[String]
     var _host_matrices: List[Float64]
     var _upload_matrices: List[Float32]
@@ -149,7 +150,7 @@ struct DeviceSceneBuffers(Movable):
     var uv_offsets: DeviceBuffer[.int64]
     var transforms: DeviceBuffer[.float32]
 
-    def __init__(out self, ctx: DeviceContext, batch: MeshBatch) raises:
+    def __init__(out self, ctx: DeviceContext[], batch: MeshBatch) raises:
         self._context = ctx
         self._paths = batch.paths()
         self.points = _upload[.float32](ctx, batch.points())
@@ -203,7 +204,8 @@ struct DeviceSceneBuffers(Movable):
     def _upload_transforms(mut self) raises:
         if (
             len(self._upload_matrices) != len(self.transforms)
-            or self.transforms.context() != self._context
+            or self.transforms.context_unknown()
+            != self._context.copy().into_unknown_target()
         ):
             raise Error("Scene transform buffer no longer matches its owner")
         if len(self._upload_matrices):

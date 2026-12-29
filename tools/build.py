@@ -125,7 +125,7 @@ def require_rejection(
     result = compile_consumer(source, binary, imports, extra_flags=extra_flags)
     if result.returncode == 0:
         raise RuntimeError(f"Invalid consumer unexpectedly compiled: {source}")
-    errors = " ".join(re.findall(r": error: ([^\n]+)", result.stderr)).lower()
+    errors = " ".join(re.findall(r": (?:error|note): ([^\n]+)", result.stderr)).lower()
     if not any(word in errors for word in diagnostics):
         raise RuntimeError(
             f"Unexpected compiler failure for {source}:\n{result.stderr}"

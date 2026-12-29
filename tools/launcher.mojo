@@ -2,7 +2,8 @@
 """Compile a foreign Mojo consumer against a verified installed USD package."""
 from std.collections import ImmSpan, List, Optional
 from std.ffi import CStringSpan, c_int, external_call
-from std.origin import ImmutAnyOrigin
+from std.memory import Pointer
+from std.origin import ImmAnyOrigin
 from std.os import getenv, makedirs
 from std.os.path import basename, dirname, isdir, isfile, join, realpath
 from std.sys import CompilationTarget, argv
@@ -26,7 +27,7 @@ def compiler_version() raises -> String:
     var command = String("mojo --version")
     var mode = String("r")
     var handle = external_call[
-        "popen", OptionalPointer[NoneType, MutUntrackedOrigin]
+        "popen", Optional[Pointer[NoneType, MutUntrackedOrigin]]
     ](command.as_c_string_span(), mode.as_c_string_span())
     if not handle:
         raise Error("Cannot query active Mojo compiler")
@@ -144,11 +145,11 @@ def relative_path(path: String, parent: String) -> String:
 
 
 def execute(var command: List[String]) raises:
-    var pointers = List[Optional[CStringSpan[ImmutAnyOrigin]]](
+    var pointers = List[Optional[CStringSpan[ImmAnyOrigin]]](
         length=len(command) + 1, fill={}
     )
     for i in range(len(command)):
-        pointers[i] = rebind[CStringSpan[ImmutAnyOrigin]](
+        pointers[i] = rebind[CStringSpan[ImmAnyOrigin]](
             command[i].as_c_string_span()
         )
     _ = external_call["execvp", c_int](

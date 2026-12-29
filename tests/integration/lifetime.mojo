@@ -50,11 +50,12 @@ def cycle(var filename: String) raises:
         c_int(1),
     )
     assert_true(owner.value != 0, "value")
+    var empty_span = empty.as_c_string_span()
     owner.text = external_call["usdm_text_snapshot", UInt64](
         owner.stage,
-        empty.as_c_string_span(),
+        empty_span,
         c_int(0),
-        empty.as_c_string_span(),
+        empty_span,
         Float64(0),
         c_int(1),
     )

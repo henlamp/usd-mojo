@@ -2,6 +2,7 @@
 
 ## 0.4.0 (unreleased)
 
+- Upgraded compiler target and precompiled packages to Mojo 1.3.0.
 - `applied_schemas`, `has_schema` and `closest_schema` include authored API schemas
   that are not registered, such as PhysX and Newton schemas.
 - `PhysicsSnapshot(stage, check_issues=True).issues()` reports input that the SDK

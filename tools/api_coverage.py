@@ -8,7 +8,6 @@ import json
 import re
 import subprocess
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from build import BUILD, ROOT
@@ -68,21 +67,9 @@ def compile_names(modules, directory, name, flags, root):
 
 def check(root=ROOT):
     modules = test_modules(root)
-    # Mojo 1.2 cannot lower strided SIMD loads without optimization. Optimized
-    # code keeps the names of inlined functions only in its debug information.
-    simd = [path for path in modules if "transform_points_into" in path.read_text()]
-    plain = [path for path in modules if path not in simd]
     BUILD.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="api-coverage-", dir=BUILD) as temp:
-        with ThreadPoolExecutor(2) as pool:
-            jobs = [
-                pool.submit(compile_names, group, Path(temp), name, flags, root)
-                for group, name, flags in (
-                    (plain, "plain_tests", ("-O0",)),
-                    (simd, "simd_tests", ("-O1", "-g2")),
-                )
-            ]
-            names = set().union(*(job.result() for job in jobs))
+        names = compile_names(modules, Path(temp), "all_tests", ("-O0",), root)
     functions = public_functions(root)
     missing = sorted(functions - names)
     if missing:

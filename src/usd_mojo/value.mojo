@@ -84,7 +84,7 @@ struct Value(Copyable):
             len(self.unsigned_integers)
         ):
             raise self._mismatch("integer")
-        if self.unsigned_integers[0] > UInt64(Int64.MAX):
+        if self.unsigned_integers[0] > UInt64(Int64.max):
             raise UsdError(
                 .invalid_data, "Unsigned integer does not fit into Int"
             )

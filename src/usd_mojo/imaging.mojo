@@ -7,7 +7,7 @@ from std.memory import Pointer, bitcast
 from std.math import isfinite
 from .stage import Stage, TimeCode, _validate_time
 from .errors import UsdError, UsdErrorKind
-from ._bridge import _c_bytes, _nonempty_lines
+from ._bridge import _c_bytes, _nonempty_lines, _unsafe_imm_span
 
 
 def _image_error() -> UsdError:
@@ -710,9 +710,6 @@ struct RenderImage(Movable):
 
     def pixels(self) -> ImmSpan[Float32, origin_of(self)]:
         """Borrow the packed RGBA components."""
-        return ImmSpan(
-            unsafe_ptr=Pointer[Float32, origin_of(self)](
-                unsafe_from_address=Int(self._address)
-            ),
-            length=self._count,
+        return _unsafe_imm_span[Float32, origin_of(self)](
+            self._address, self._count
         )

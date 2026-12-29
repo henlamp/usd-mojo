@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Optional C++ MaterialX documents, GLSL/MSL shaders and Metal CPU readback."""
 from std.collections import Array, ImmSpan
-from std.memory import Pointer
 from std.ffi import c_int, external_call
 from .errors import UsdError, UsdErrorKind
-from ._bridge import _c_bytes
+from ._bridge import _c_bytes, _unsafe_imm_span
 
 
 def _mx_error() -> UsdError:
@@ -249,9 +248,6 @@ struct MaterialXImage(Movable):
 
     def pixels(self) -> ImmSpan[Float32, origin_of(self)]:
         """Borrow the packed RGBA components."""
-        return ImmSpan(
-            unsafe_ptr=Pointer[Float32, origin_of(self)](
-                unsafe_from_address=Int(self._address)
-            ),
-            length=self._count,
+        return _unsafe_imm_span[Float32, origin_of(self)](
+            self._address, self._count
         )

@@ -16,7 +16,7 @@ cmake = ">=3.30,<5"
 ninja = ">=1.12,<2"
 
 [pypi-dependencies]
-mojo = "==1.2.0"
+mojo = "==1.3.0"
 
 [tasks]
 check-integration = "python tools/integration_check.py"

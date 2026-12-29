@@ -10,8 +10,8 @@ from usd_mojo import Stage, Value, ArraySnapshot, set_array, UsdErrorKind, Layer
 def main() raises:
     var stage = Stage(String(argv()[1], "/arrays.usda"), create=True)
     stage.define_prim("/Data", "Scope")
-    stage.set_value("/Data", "u64", Value.unsigned("uint64[]", [UInt64.MAX]))
-    stage.set_value("/Data", "i64", Value.signed("int64[]", [Int64.MIN]))
+    stage.set_value("/Data", "u64", Value.unsigned("uint64[]", [UInt64.max]))
+    stage.set_value("/Data", "i64", Value.signed("int64[]", [Int64.min]))
     stage.set_value(
         "/Data",
         "half",
@@ -39,18 +39,18 @@ def main() raises:
     stage.set_value(
         "/Data",
         "ints",
-        Value.signed("int3[]", [Int64(Int32.MIN), Int64(0), Int64(Int32.MAX)]),
+        Value.signed("int3[]", [Int64(Int32.min), Int64(0), Int64(Int32.max)]),
     )
     stage.set_value(
-        "/Data", "uints", Value.unsigned("uint[]", [UInt64(UInt32.MAX)])
+        "/Data", "uints", Value.unsigned("uint[]", [UInt64(UInt32.max)])
     )
     var unsigned = ArraySnapshot(stage, "/Data", "u64")
     var signed = ArraySnapshot(stage, "/Data", "i64")
     var half = ArraySnapshot(stage, "/Data", "half")
     var matrix = ArraySnapshot(stage, "/Data", "matrix")
     var empty = ArraySnapshot(stage, "/Data", "empty")
-    assert_equal(unsigned.view[DType.uint64]()[0], UInt64.MAX)
-    assert_equal(signed.view[DType.int64]()[0], Int64.MIN)
+    assert_equal(unsigned.view[DType.uint64]()[0], UInt64.max)
+    assert_equal(signed.view[DType.int64]()[0], Int64.min)
     assert_equal(half.view[DType.float16]()[2], Float16(-2))
     assert_equal(matrix.view[DType.float64]()[2], Float64(3))
     assert_equal(len(empty.view[DType.float32]()), 0)
@@ -60,14 +60,14 @@ def main() raises:
     var uints = ArraySnapshot(stage, "/Data", "uints")
     assert_equal(bytes.view[DType.uint8]()[1], UInt8(255))
     assert_equal(bools.view[DType.uint8]()[1], UInt8(1))
-    assert_equal(ints.view[DType.int32]()[2], Int32.MAX)
-    assert_equal(uints.view[DType.uint32]()[0], UInt32.MAX)
+    assert_equal(ints.view[DType.int32]()[2], Int32.max)
+    assert_equal(uints.view[DType.uint32]()[0], UInt32.max)
     set_array(
         stage, "/Data", "u64copy", "uint64[]", unsigned.view[DType.uint64]()
     )
     assert_equal(
         ArraySnapshot(stage, "/Data", "u64copy").view[DType.uint64]()[0],
-        UInt64.MAX,
+        UInt64.max,
     )
     var source: List[Float32] = [1, 2, 3, 4, 5, 6]
     set_array(stage, "/Data", "native", "point3f[]", ImmSpan(source))
@@ -97,7 +97,7 @@ def main() raises:
     assert_true(rejected_input)
     assert_equal(root.content(), before)
     stage.set_value("/Data", "u64", Value.unsigned("uint64[]", [UInt64(0)]))
-    assert_equal(unsigned.view[DType.uint64]()[0], UInt64.MAX)
+    assert_equal(unsigned.view[DType.uint64]()[0], UInt64.max)
     var rejected = False
     try:
         var bad = ArraySnapshot(stage, "/Data", "text")

@@ -234,7 +234,7 @@ def check_accessors(directory: String) raises:
     stage.define_prim("/P", "Xform")
     var scalars = [
         Value.unsigned("bool", [1]),
-        Value.signed("int64", [Int64.MIN]),
+        Value.signed("int64", [Int64.min]),
         Value.unsigned("uint", [7]),
         Value.floating("half", [0.5]),
         Value.floating("double", [0.1]),
@@ -252,7 +252,7 @@ def check_accessors(directory: String) raises:
         if i == 0:
             assert_true(value.as_bool())
         elif i == 1:
-            assert_equal(value.as_int(), Int(Int64.MIN))
+            assert_equal(value.as_int(), Int(Int64.min))
         elif i == 2:
             assert_equal(value.as_int(), 7)
         elif i == 3:
@@ -271,7 +271,7 @@ def check_accessors(directory: String) raises:
     expect_mismatch(Value.text("token[]", [String("a")]), 3)
     var overflow = False
     try:
-        _ = Value.unsigned("uint64", [UInt64.MAX]).as_int()
+        _ = Value.unsigned("uint64", [UInt64.max]).as_int()
     except e:
         overflow = True
         assert_equal(e.kind, UsdErrorKind.invalid_data)
