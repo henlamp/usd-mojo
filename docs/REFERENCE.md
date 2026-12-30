@@ -7,7 +7,7 @@ for semantics and examples. Functions report failures as `UsdError`.
 
 Native immutable numeric array views, without the generic Value conversion.
 
-- `set_array[dtype: DType](stage: Stage, path: String, name: String, type_name: String, values: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+- `set_array[dtype: DType](stage: Stage, path: String, name: String, type_name: String, values: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`\
   Copy packed host components once into SDK-owned storage, then author them.
 
   No Float64 promotion is used. The caller's buffer can be released or changed after return. This is an explicit copy, not a borrowed writable USD buffer.
@@ -23,7 +23,7 @@ Strings, assets and quaternions use the generic Value reader instead.
 Fields: `type_name: String`, `element_count: Int`, `components_per_element: Int`, `byte_count: Int`
 
 - `ArraySnapshot(stage: Stage, path: String, name: String, time: TimeCode = .default)`
-- `ArraySnapshot.view[dtype: DType]() -> ImmSpan[Scalar[dtype], origin_of(self)]`  
+- `ArraySnapshot.view[dtype: DType]() -> ImmSpan[Scalar[dtype], origin_of(self)]`\
   Borrow the packed components; `dtype` must match the USD storage type.
 
 ## `usd_mojo.articulation`
@@ -46,84 +46,84 @@ Static colliders and disabled bodies count as the world. A joint with
 parent joint; its endpoint is -2 for a body outside the articulation.
 
 - `ArticulationSnapshot(physics: PhysicsSnapshot, path: String)`
-- `ArticulationSnapshot.bodies() -> List[String]`  
+- `ArticulationSnapshot.bodies() -> List[String]`\
   Rigid body paths; their order defines the body index.
-- `ArticulationSnapshot.joints() -> List[String]`  
+- `ArticulationSnapshot.joints() -> List[String]`\
   Joint paths; their order defines the joint index.
-- `ArticulationSnapshot.joint_kinds() -> List[String]`  
+- `ArticulationSnapshot.joint_kinds() -> List[String]`\
   Parser kind per joint, for example `RevoluteJoint` or `D6Joint`.
-- `ArticulationSnapshot.parents() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.parents() -> ImmSpan[Int32, origin_of(self)]`\
   Parent body index per body, or -1 for a root.
-- `ArticulationSnapshot.parent_joints() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.parent_joints() -> ImmSpan[Int32, origin_of(self)]`\
   Joint index that leads to each body, or -1 for a floating root.
-- `ArticulationSnapshot.body0() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.body0() -> ImmSpan[Int32, origin_of(self)]`\
   First body index per joint, -1 for the world, or -2 for an external body on an excluded joint.
-- `ArticulationSnapshot.body1() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.body1() -> ImmSpan[Int32, origin_of(self)]`\
   Second body index per joint, -1 for the world, or -2 for an external body on an excluded joint.
-- `ArticulationSnapshot.axes() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.axes() -> ImmSpan[Int32, origin_of(self)]`\
   Axis per joint: 0, 1 or 2 for X, Y or Z, or -1 without one axis.
-- `ArticulationSnapshot.limit_enabled() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.limit_enabled() -> ImmSpan[Int32, origin_of(self)]`\
   Seven 0/1 masks per joint in DOF order.
-- `ArticulationSnapshot.drive_enabled() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.drive_enabled() -> ImmSpan[Int32, origin_of(self)]`\
   Seven 0/1 masks per joint in DOF order.
-- `ArticulationSnapshot.drive_acceleration() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.drive_acceleration() -> ImmSpan[Int32, origin_of(self)]`\
   Seven 0/1 masks per joint: 1 for an acceleration drive, 0 for force.
-- `ArticulationSnapshot.masses() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.masses() -> ImmSpan[Float32, origin_of(self)]`\
   Authored mass per body in stage mass units; 0 requests a derived mass.
 
   This and the other mass fields are NaN without `PhysicsMassAPI`.
-- `ArticulationSnapshot.densities() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.densities() -> ImmSpan[Float32, origin_of(self)]`\
   Authored density per body in stage units; 0 if unauthored.
-- `ArticulationSnapshot.centers_of_mass() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.centers_of_mass() -> ImmSpan[Float32, origin_of(self)]`\
   XYZ per body in its local frame.
 
   The USD fallback of minus infinity requests a derived center.
-- `ArticulationSnapshot.diagonal_inertias() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.diagonal_inertias() -> ImmSpan[Float32, origin_of(self)]`\
   XYZ per body along the principal axes; 0 if unauthored.
-- `ArticulationSnapshot.principal_axes() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.principal_axes() -> ImmSpan[Float32, origin_of(self)]`\
   Quaternion WXYZ per body; all zero if unauthored.
-- `ArticulationSnapshot.positions() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.positions() -> ImmSpan[Float32, origin_of(self)]`\
   World position XYZ per body in stage units.
-- `ArticulationSnapshot.orientations() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.orientations() -> ImmSpan[Float32, origin_of(self)]`\
   World orientation WXYZ per body.
-- `ArticulationSnapshot.joint_positions() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.joint_positions() -> ImmSpan[Float32, origin_of(self)]`\
   Local XYZ for body 0, then body 1, per joint.
 
   The parser scales them by the body and moves them to the rigid body if the joint targets a descendant of it.
-- `ArticulationSnapshot.joint_orientations() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.joint_orientations() -> ImmSpan[Float32, origin_of(self)]`\
   Local WXYZ for body 0, then body 1, per joint.
-- `ArticulationSnapshot.limits() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.limits() -> ImmSpan[Float32, origin_of(self)]`\
   Lower and upper limit for each of the seven DOF slots per joint.
 
   Angles are in degrees and distances in stage units.
-- `ArticulationSnapshot.drives() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.drives() -> ImmSpan[Float32, origin_of(self)]`\
   Five drive values for each of the seven DOF slots per joint.
 
   The order is target position, target velocity, force limit, stiffness and damping.
-- `ArticulationSnapshot.cone_enabled() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.cone_enabled() -> ImmSpan[Int32, origin_of(self)]`\
   One 0/1 mask per joint for spherical cone limits.
-- `ArticulationSnapshot.cone_limits() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.cone_limits() -> ImmSpan[Float32, origin_of(self)]`\
   Two cone angle limits per joint, NaN for other joint kinds.
-- `ArticulationSnapshot.distance_enabled() -> ImmSpan[Int32, origin_of(self)]`  
+- `ArticulationSnapshot.distance_enabled() -> ImmSpan[Int32, origin_of(self)]`\
   Two masks per joint: distance minimum and maximum enabled.
-- `ArticulationSnapshot.linear_velocities() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.linear_velocities() -> ImmSpan[Float32, origin_of(self)]`\
   Initial XYZ velocity per body in stage units per second.
-- `ArticulationSnapshot.angular_velocities() -> ImmSpan[Float32, origin_of(self)]`  
+- `ArticulationSnapshot.angular_velocities() -> ImmSpan[Float32, origin_of(self)]`\
   Initial XYZ angular velocity per body in degrees per second.
 
 ## `usd_mojo.assets`
 
 Dependency discovery, resolver-backed buffers and SDK USDZ packaging.
 
-- `dependencies(stage: Stage) -> List[AssetDependency]`  
+- `dependencies(stage: Stage) -> List[AssetDependency]`\
   Discover saved layer/asset dependencies; report unresolved paths separately.
-- `layer_dependencies(filename: String) -> List[LayerDependency]`  
+- `layer_dependencies(filename: String) -> List[LayerDependency]`\
   List what one layer file refers to, without opening a stage.
 
   Only this layer is read; its dependencies are resolved but not opened, so missing files are reported instead of failing. All variants are covered. Deleted list items and references within the layer are left out. Entries are unique and sorted. Expressions use the variables of this layer alone.
-- `layer_dependencies(filename: String, context: ResolverContext) -> List[LayerDependency]`  
+- `layer_dependencies(filename: String, context: ResolverContext) -> List[LayerDependency]`\
   Resolve in the context that will also be used to open the stage.
-- `export_usdz(stage: Stage, filename: String)`  
+- `export_usdz(stage: Stage, filename: String)`\
   Package saved layers/assets. Refuse unsaved edits or an existing output.
 
 ### `AssetDependency`
@@ -154,48 +154,48 @@ Backing assets must not be modified while their buffers are borrowed.
 This does not decode textures or recursively traverse dependencies.
 
 - `AssetBatch(stage: Stage, paths: List[String], *, byte_budget: Int = 268435456, parallel: Bool = False)`
-- `AssetBatch.resolved_paths() -> List[String]`  
+- `AssetBatch.resolved_paths() -> List[String]`\
   Resolved path per requested asset, in request order.
-- `AssetBatch.bytes(index: Int) -> ImmSpan[UInt8, origin_of(self)]`  
+- `AssetBatch.bytes(index: Int) -> ImmSpan[UInt8, origin_of(self)]`\
   Borrow the raw bytes of the asset at this request index.
 
 ## `usd_mojo.authoring`
 
 Non-destructive authoring into the current edit target, including bulk values.
 
-- `set_local_matrices(stage: Stage, edits: List[LocalMatrixEdit])`  
+- `set_local_matrices(stage: Stage, edits: List[LocalMatrixEdit])`\
   Batch-author a dedicated matrix op and stronger order without deleting weaker ops.
 
   Preserves each prim's reset-stack flag. This intentionally replaces the composed local transform at the current edit target, not a single TRS op.
-- `override_prim(stage: Stage, path: String)`  
+- `override_prim(stage: Stage, path: String)`\
   Author an over; preserve weaker definitions and existing strong specs.
-- `create_class_prim(stage: Stage, path: String)`  
+- `create_class_prim(stage: Stage, path: String)`\
   Author an abstract `class` prim for inherits; default traversal skips it.
-- `set_active(stage: Stage, path: String, active: Bool)`  
+- `set_active(stage: Stage, path: String, active: Bool)`\
   Author activation.
 
   Traversal skips an inactive prim, and its descendants are not composed.
-- `create_attribute(stage: Stage, path: String, name: String, type_name: String, *, custom: Bool = True, uniform: Bool = False)`  
+- `create_attribute(stage: Stage, path: String, name: String, type_name: String, *, custom: Bool = True, uniform: Bool = False)`\
   Declare an attribute without a value; an existing one must have this type.
-- `clear_attribute_values(stage: Stage, path: String, name: String)`  
+- `clear_attribute_values(stage: Stage, path: String, name: String)`\
   Remove defaults and samples in the current edit target; reveal weaker data.
-- `clear_value_at(stage: Stage, path: String, name: String, time: TimeCode = .default)`  
+- `clear_value_at(stage: Stage, path: String, name: String, time: TimeCode = .default)`\
   Remove the edit target's opinion at this time; weaker opinions show again.
-- `block_attribute(stage: Stage, path: String, name: String)`  
+- `block_attribute(stage: Stage, path: String, name: String)`\
   Author a value block and remove this edit target's time samples.
-- `block_value_at(stage: Stage, path: String, name: String, time: TimeCode)`  
+- `block_value_at(stage: Stage, path: String, name: String, time: TimeCode)`\
   Author an explicit absence of a value from this time code on.
 
   The block holds until the next time sample; weaker opinions stay hidden. On an attribute with a spline it hides the whole curve.
-- `remove_property_opinion(stage: Stage, path: String, name: String)`  
+- `remove_property_opinion(stage: Stage, path: String, name: String)`\
   Remove the current layer's property spec; weaker properties can remain.
-- `set_connections(stage: Stage, path: String, name: String, sources: List[String])`  
+- `set_connections(stage: Stage, path: String, name: String, sources: List[String])`\
   An explicit empty list blocks weaker connection opinions.
-- `clear_connection_opinions(stage: Stage, path: String, name: String)`  
+- `clear_connection_opinions(stage: Stage, path: String, name: String)`\
   Remove connection opinions from this edit target; reveal weaker sources.
-- `set_relationship_targets(stage: Stage, path: String, name: String, targets: List[String])`  
+- `set_relationship_targets(stage: Stage, path: String, name: String, targets: List[String])`\
   Replace all targets with an explicit list; an empty list is authored too.
-- `set_values(stage: Stage, edits: List[AttributeEdit])`  
+- `set_values(stage: Stage, edits: List[AttributeEdit])`\
   Preflight a batch, then author Sdf values with deferred recomposition.
 
   Prims must already exist. Input order decides repeated writes to the same attribute/time. Conflicting types and invalid mappings fail before edits. Non-identity time mappings, timecodes and path expressions delegate to Usd and can emit multiple notices; root/identity batches defer recomposition. This is not an undo transaction for SDK or allocation failures during writes.
@@ -216,13 +216,13 @@ Fields: `path: String`, `matrix: List[Float64]`, `time: TimeCode`
 
 Capabilities of the linked SDK, including explicit unsupported marker types.
 
-- `value_types() -> List[ValueTypeInfo]`  
+- `value_types() -> List[ValueTypeInfo]`\
   List all value types that the linked SDK registers, sorted by name.
-- `schema_types() -> List[SchemaTypeInfo]`  
+- `schema_types() -> List[SchemaTypeInfo]`\
   List all schemas of the SDK and its registered plugins, sorted by name.
-- `schema_definition(name: String) -> List[SchemaPropertyInfo]`  
+- `schema_definition(name: String) -> List[SchemaPropertyInfo]`\
   Describe all properties of a concrete, abstract or applied API schema.
-- `schema_fallback(name: String, property_name: String) -> Value`  
+- `schema_fallback(name: String, property_name: String) -> Value`\
   Return a schema attribute's registered fallback; absent values raise.
 
 ### `ValueTypeInfo`
@@ -245,7 +245,7 @@ Fields: `name: String`, `kind: String`, `properties: List[String]`
 ### `SchemaPropertyInfo`
 
 Property definition from the linked SDK, not an application-side table.
-    
+
 
 Fields: `name: String`, `kind: String`, `value_type: String`, `role: String`, `variability: String`, `has_fallback: Bool`, `value_supported: Bool`, `metadata_keys: List[String]`
 
@@ -253,13 +253,13 @@ Fields: `name: String`, `kind: String`, `value_type: String`, `role: String`, `v
 
 Clip dictionaries preserve explicit and template clip-set definitions.
 
-- `clip_sets(stage: Stage, path: String) -> List[String]`  
+- `clip_sets(stage: Stage, path: String) -> List[String]`\
   Names of the composed clip sets; empty without value clips.
-- `clip_set(stage: Stage, path: String, name: String = "default") -> Metadata`  
+- `clip_set(stage: Stage, path: String, name: String = "default") -> Metadata`\
   Definition of one clip set as a metadata dictionary.
-- `set_clip_set(stage: Stage, path: String, data: Metadata, name: String = "default")`  
+- `set_clip_set(stage: Stage, path: String, data: Metadata, name: String = "default")`\
   Author one clip set dictionary; other clip sets stay unchanged.
-- `clear_clip_set(stage: Stage, path: String, name: String = "default")`  
+- `clear_clip_set(stage: Stage, path: String, name: String = "default")`\
   Remove one clip set opinion from the edit target.
 
 ## `usd_mojo.columns`
@@ -270,11 +270,11 @@ Vendor data such as `physxJoint:maxJointVelocity` needs no registered schema. Fi
 the prims with `find_prims`, see what they author with `property_names`, then read
 and write whole columns.
 
-- `find_prims(stage: Stage, root: String = "/", *, type_name: String = "", schema: String = "", property: String = "", include_instance_proxies: Bool = False) -> List[String]`  
+- `find_prims(stage: Stage, root: String = "/", *, type_name: String = "", schema: String = "", property: String = "", include_instance_proxies: Bool = False) -> List[String]`\
   Paths below `root` that meet every given criterion, in traversal order.
 
   `type_name` includes derived types if the SDK knows it, and compares the name otherwise. `schema` is an applied API schema, registered or not; without an instance name it matches every instance. `property` is an authored property, or a namespace if it ends with a colon, as in `physxJoint:`.
-- `property_names(stage: Stage, paths: List[String], namespace: String = "") -> List[String]`  
+- `property_names(stage: Stage, paths: List[String], namespace: String = "") -> List[String]`\
   Sorted names of all properties that these prims author.
 
   `namespace`, for example `physxJoint:`, limits the names. Compare the result with the names an importer understands, so that it can report the others.
@@ -292,19 +292,19 @@ has any number of elements. The type `rel` reads relationship targets.
 Fields: `type_name: String`
 
 - `AttributeColumn(stage: Stage, paths: List[String], name: String, type_name: String, time: TimeCode = .default)`
-- `AttributeColumn.states() -> ImmSpan[Int32, origin_of(self)]`  
+- `AttributeColumn.states() -> ImmSpan[Int32, origin_of(self)]`\
   Per row 0 for no value, 1 for a schema fallback, 2 for an authored value.
 
   A blocked attribute has no value. An empty array is a value.
-- `AttributeColumn.offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `AttributeColumn.offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Row boundaries counted in elements, one more than there are rows.
-- `AttributeColumn.components_per_element() -> Int`  
+- `AttributeColumn.components_per_element() -> Int`\
   Width of one element, for example 3 for `float3`.
-- `AttributeColumn.view[dtype: DType]() -> ImmSpan[Scalar[dtype], origin_of(self)]`  
+- `AttributeColumn.view[dtype: DType]() -> ImmSpan[Scalar[dtype], origin_of(self)]`\
   Borrow the packed components; `dtype` must match the USD type.
 
   Booleans are UInt8. Quaternions are ordered WXYZ.
-- `AttributeColumn.texts() -> List[String]`  
+- `AttributeColumn.texts() -> List[String]`\
   Elements of a text, token, asset or `rel` column; a missing text is empty.
 
 ### `ColumnWriter`
@@ -318,7 +318,7 @@ Missing attributes are created. The API schema that owns the attribute has to
 be applied separately.
 
 - `ColumnWriter(stage: Stage, paths: List[String], name: String, type_name: String)`
-- `ColumnWriter.write[dtype: DType](stage: Stage, values: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+- `ColumnWriter.write[dtype: DType](stage: Stage, values: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`\
   Author packed components, row by row; `dtype` must match the USD type.
 
   The first write to an edit target raises if a stronger opinion hides a value. Default values have no effect at time codes if there are samples.
@@ -327,35 +327,35 @@ be applied separately.
 
 Explicit SDK working sets, layer muting and composition provenance.
 
-- `population_mask(stage: Stage) -> List[String]`  
+- `population_mask(stage: Stage) -> List[String]`\
   Paths that the stage is limited to; `/` means the whole scene.
-- `set_population_mask(stage: Stage, paths: List[String])`  
+- `set_population_mask(stage: Stage, paths: List[String])`\
   Limit the stage to these paths and recompose it.
 
   Ancestors stay available; an empty list hides everything.
-- `expand_population_mask(stage: Stage)`  
+- `expand_population_mask(stage: Stage)`\
   Expand to relationship/connection dependencies using SDK policy.
-- `load_rules(stage: Stage) -> List[LoadRule]`  
+- `load_rules(stage: Stage) -> List[LoadRule]`\
   Current payload rules of the stage; an empty list loads everything.
-- `set_load_rules(stage: Stage, rules: List[LoadRule])`  
+- `set_load_rules(stage: Stage, rules: List[LoadRule])`\
   Replace all payload rules and recompose; duplicate paths are rejected.
-- `mute_layer(stage: Stage, identifier: String, *, muted: Bool = True)`  
+- `mute_layer(stage: Stage, identifier: String, *, muted: Bool = True)`\
   Ignore a layer on this stage, or restore it with `muted=False`.
-- `muted_layers(stage: Stage) -> List[String]`  
+- `muted_layers(stage: Stage) -> List[String]`\
   Identifiers of the layers that this stage ignores.
-- `composition_arcs(stage: Stage, path: String) -> List[PrimArc]`  
+- `composition_arcs(stage: Stage, path: String) -> List[PrimArc]`\
   List contributing layers from strongest to weakest, one entry per layer.
-- `register_plugins(path: String) -> List[String]`  
+- `register_plugins(path: String) -> List[String]`\
   Register SDK plugins; plugin code and asset access require trusted inputs.
-- `set_reference_opinions(layer: Layer, path: String, arcs: List[CompositionArc], *, operation: String = "explicit")`  
+- `set_reference_opinions(layer: Layer, path: String, arcs: List[CompositionArc], *, operation: String = "explicit")`\
   Author a local reference list opinion, creating an over if needed.
-- `set_payload_opinions(layer: Layer, path: String, arcs: List[CompositionArc], *, operation: String = "explicit")`  
+- `set_payload_opinions(layer: Layer, path: String, arcs: List[CompositionArc], *, operation: String = "explicit")`\
   Replace this layer's payload list opinion for the prim.
-- `set_inherit_opinions(layer: Layer, path: String, paths: List[String], *, operation: String = "explicit")`  
+- `set_inherit_opinions(layer: Layer, path: String, paths: List[String], *, operation: String = "explicit")`\
   Replace this layer's inherit list opinion for the prim.
-- `set_specialize_opinions(layer: Layer, path: String, paths: List[String], *, operation: String = "explicit")`  
+- `set_specialize_opinions(layer: Layer, path: String, paths: List[String], *, operation: String = "explicit")`\
   Replace this layer's specialize list opinion for the prim.
-- `clear_arc_opinions(layer: Layer, path: String, kind: String)`  
+- `clear_arc_opinions(layer: Layer, path: String, kind: String)`\
   Remove a local list opinion, revealing weaker composition opinions.
 
 ### `LoadRule`
@@ -390,7 +390,7 @@ library. `resource` is an exceeded budget and `internal` a library defect.
 
 Fields: `invalid_argument`, `not_found`, `type_mismatch`, `unsupported`, `invalid_data`, `io`, `sdk`, `incompatible`, `internal`, `resource`
 
-- `UsdErrorKind.code() -> Int`  
+- `UsdErrorKind.code() -> Int`\
   Stable numeric code.
 
 ### `UsdError`
@@ -403,7 +403,7 @@ Fields: `kind: UsdErrorKind`, `message: String`
 
 Native geometry kernels over SDK-owned host views.
 
-- `transform_points_into(points: ImmSpan[Float32, _], matrix: ImmSpan[Float64, _], output: MutSpan[Float64, _])`  
+- `transform_points_into(points: ImmSpan[Float32, _], matrix: ImmSpan[Float64, _], output: MutSpan[Float64, _])`\
   Apply a USD affine row-vector matrix to packed XYZ Float32 points.
 
   The Float64 output retains double-precision matrix arithmetic and stage units. Source and output must be disjoint; no stage or SDK calls occur.
@@ -412,28 +412,28 @@ Native geometry kernels over SDK-owned host views.
 
 Geometry, primvar and camera snapshots retaining USD conventions and units.
 
-- `read_primvar(stage: Stage, path: String, name: String, time: TimeCode = .default) -> PrimvarData`  
+- `read_primvar(stage: Stage, path: String, name: String, time: TimeCode = .default) -> PrimvarData`\
   Read a primvar without its `primvars:` prefix.
 
   Blocked indices count as none. Values are neither inherited nor expanded by their indices; `inherited_primvar` does both.
-- `read_normals(stage: Stage, path: String, time: TimeCode = .default) -> PrimvarData`  
+- `read_normals(stage: Stage, path: String, time: TimeCode = .default) -> PrimvarData`\
   Read the `normals` attribute of a mesh.
 
   A `primvars:normals` opinion, which USD prefers, needs `read_primvar`.
-- `read_camera(stage: Stage, path: String, time: TimeCode = .default) -> CameraData`  
+- `read_camera(stage: Stage, path: String, time: TimeCode = .default) -> CameraData`\
   Read a camera with its row-major local-to-world matrix.
 
 ### `PrimvarData`
 
 Raw owned values plus optional indices; interpolation remains explicit.
-    
+
 
 Fields: `values: Value`, `indices: List[Int32]`, `interpolation: String`, `element_size: Int`, `unauthored_values_index: Int`
 
 ### `CameraData`
 
 USD focal/aperture units are tenths of a world unit; no unit conversion.
-    
+
 
 Fields: `projection: String`, `focal_length: Float64`, `horizontal_aperture: Float64`, `vertical_aperture: Float64`, `horizontal_aperture_offset: Float64`, `vertical_aperture_offset: Float64`, `clipping_range: List[Float64]`, `focus_distance: Float64`, `f_stop: Float64`, `world_matrix: List[Float64]`
 
@@ -441,7 +441,7 @@ Fields: `projection: String`, `focal_length: Float64`, `horizontal_aperture: Flo
 
 Optional Hydra imaging. Link usd_mojo_imaging and call on the main thread.
 
-- `renderer_plugins() -> List[String]`  
+- `renderer_plugins() -> List[String]`\
   Identifiers of the available Hydra renderers.
 
 ### `AovInfo`
@@ -471,11 +471,11 @@ Fields: `width: Int`, `height: Int`, `labels: List[Int32]`, `hits: List[RenderHi
 ### `RenderTextureView`
 
 Borrow a backend-specific native texture until the render session mutates.
-    
+
 
 Fields: `backend: String`, `width: Int`, `height: Int`, `depth: Int`, `format_code: Int`, `samples: Int`, `byte_size: UInt64`
 
-- `RenderTextureView.unsafe_native_handle() -> UInt64`  
+- `RenderTextureView.unsafe_native_handle() -> UInt64`\
   Backend-native resource; caller must handle backend synchronization and lifetime.
 
 ### `RenderSession`
@@ -488,41 +488,41 @@ readback/read_into can synchronize with the GPU. CPU snapshots are independent.
 Fields: `width: Int`, `height: Int`, `frame: UInt64`, `converged: Bool`
 
 - `RenderSession(stage: Stage, width: Int, height: Int, *, renderer: String = "")`
-- `RenderSession.close()`  
+- `RenderSession.close()`\
   Release the renderer on the main thread before removing its context.
-- `RenderSession.backend() -> String`  
+- `RenderSession.backend() -> String`\
   Return the active Hgi API, such as Metal, OpenGL or Vulkan.
-- `RenderSession.renderer() -> String`  
+- `RenderSession.renderer() -> String`\
   Return the selected Hydra renderer plugin identifier.
-- `RenderSession.available_aovs() -> List[String]`  
+- `RenderSession.available_aovs() -> List[String]`\
   Discover output names advertised by the active renderer.
-- `RenderSession.configure_aovs(names: List[String])`  
+- `RenderSession.configure_aovs(names: List[String])`\
   Select render outputs and invalidate the previous frame.
-- `RenderSession.aov_info(name: String) -> AovInfo`  
+- `RenderSession.aov_info(name: String) -> AovInfo`\
   Describe the selected AOV; other types have no typed readback.
-- `RenderSession.read_float_aov_into(name: String, values: MutSpan[Float32, _])`  
+- `RenderSession.read_float_aov_into(name: String, values: MutSpan[Float32, _])`\
   Read floating-point or normalized-byte AOVs into Float32.
-- `RenderSession.read_int_aov_into(name: String, values: MutSpan[Int32, _])`  
+- `RenderSession.read_int_aov_into(name: String, values: MutSpan[Int32, _])`\
   Read an Int32 AOV without lossy conversion of renderer IDs.
-- `RenderSession.decode_id(prim_id: Int32, instance_id: Int32 = -1) -> RenderHit`  
+- `RenderSession.decode_id(prim_id: Int32, instance_id: Int32 = -1) -> RenderHit`\
   Resolve Hydra IDs from the current frame; background IDs are rejected.
-- `RenderSession.calibration() -> RenderCalibration`  
+- `RenderSession.calibration() -> RenderCalibration`\
   Capture camera matrices and viewport calibration of the last rendered frame.
-- `RenderSession.read_metric_depth_into(output: MutSpan[Float32, _])`  
+- `RenderSession.read_metric_depth_into(output: MutSpan[Float32, _])`\
   Read axial camera depth in metres; background is +inf, invalid samples NaN.
-- `RenderSession.read_segmentation(*, instances: Bool = False) -> SegmentationFrame`  
+- `RenderSession.read_segmentation(*, instances: Bool = False) -> SegmentationFrame`\
   Read object or instance segmentation and decode each unique ID pair once.
-- `RenderSession.texture_view(name: String) -> RenderTextureView[origin_of(self)]`  
+- `RenderSession.texture_view(name: String) -> RenderTextureView[origin_of(self)]`\
   Borrow an exposed GPU texture with no host readback or backend conversion.
-- `RenderSession.render(camera: String, time: TimeCode = .default, *, max_iterations: Int = 8, lighting: Bool = True)`  
+- `RenderSession.render(camera: String, time: TimeCode = .default, *, max_iterations: Int = 8, lighting: Bool = True)`\
   Render one frame. A failed attempt invalidates subsequent readback.
-- `RenderSession.render_rgbd_batch_into(cameras: List[String], rgba: MutSpan[Float32, _], depth: MutSpan[Float32, _], time: TimeCode = .default, *, max_iterations: Int = 8, lighting: Bool = True) -> List[CameraFrame]`  
+- `RenderSession.render_rgbd_batch_into(cameras: List[String], rgba: MutSpan[Float32, _], depth: MutSpan[Float32, _], time: TimeCode = .default, *, max_iterations: Int = 8, lighting: Bool = True) -> List[CameraFrame]`\
   Reuse this session for ordered RGB-D frames with caller-owned storage.
 
   Configures color and depth AOVs. Depth is axial metres (Storm only). A render failure may leave earlier camera slices written.
-- `RenderSession.readback() -> RenderImage`  
+- `RenderSession.readback() -> RenderImage`\
   Read the last successful frame into an independent CPU image.
-- `RenderSession.read_into(pixels: MutSpan[Float32, _])`  
+- `RenderSession.read_into(pixels: MutSpan[Float32, _])`\
   Read into exact-sized caller storage; retain no pointer after return.
 
 ### `CameraFrame`
@@ -542,7 +542,7 @@ Fields: `width: Int`, `height: Int`, `converged: Bool`
 
 - `RenderImage(stage: Stage, camera: String, width: Int, height: Int, time: TimeCode = .default, *, renderer: String = "", max_iterations: Int = 8, lighting: Bool = True)`
 - `RenderImage(session: RenderSession)`
-- `RenderImage.pixels() -> ImmSpan[Float32, origin_of(self)]`  
+- `RenderImage.pixels() -> ImmSpan[Float32, origin_of(self)]`\
   Borrow the packed RGBA components.
 
 ## `usd_mojo.information`
@@ -599,31 +599,31 @@ inside a prototype raises `unsupported`.
 Fields: `physics: PhysicsSnapshot`
 
 - `InstancedPhysics(stage: Stage, path: String, time: TimeCode = .default, *, check_issues: Bool = False)`
-- `InstancedPhysics.descriptors() -> ImmSpan[Int32, origin_of(self)]`  
+- `InstancedPhysics.descriptors() -> ImmSpan[Int32, origin_of(self)]`\
   Index per row into `physics.descriptors()`.
-- `InstancedPhysics.instances() -> ImmSpan[Int32, origin_of(self)]`  
+- `InstancedPhysics.instances() -> ImmSpan[Int32, origin_of(self)]`\
   Instance index per row, as in `protoIndices`.
-- `InstancedPhysics.is_body() -> ImmSpan[Int32, origin_of(self)]`  
+- `InstancedPhysics.is_body() -> ImmSpan[Int32, origin_of(self)]`\
   1 per row for a rigid body, 0 for a shape without a body.
-- `InstancedPhysics.ids() -> ImmSpan[Int64, origin_of(self)]`  
+- `InstancedPhysics.ids() -> ImmSpan[Int64, origin_of(self)]`\
   Authored `ids` entry per row, or the instance index without `ids`.
-- `InstancedPhysics.transforms() -> ImmSpan[Float64, origin_of(self)]`  
+- `InstancedPhysics.transforms() -> ImmSpan[Float64, origin_of(self)]`\
   Packed USD row-vector world transform per row.
-- `InstancedPhysics.positions() -> ImmSpan[Float64, origin_of(self)]`  
+- `InstancedPhysics.positions() -> ImmSpan[Float64, origin_of(self)]`\
   World position XYZ per row in stage units.
-- `InstancedPhysics.orientations() -> ImmSpan[Float64, origin_of(self)]`  
+- `InstancedPhysics.orientations() -> ImmSpan[Float64, origin_of(self)]`\
   World orientation WXYZ per row.
-- `InstancedPhysics.scales() -> ImmSpan[Float64, origin_of(self)]`  
+- `InstancedPhysics.scales() -> ImmSpan[Float64, origin_of(self)]`\
   World scale XYZ per row, including the scale of the instance.
 
   The descriptor's `scale` and shape offsets describe the prototype. Divide by that scale to get the additional factor of the instance.
-- `InstancedPhysics.linear_velocities() -> ImmSpan[Float32, origin_of(self)]`  
+- `InstancedPhysics.linear_velocities() -> ImmSpan[Float32, origin_of(self)]`\
   World velocity XYZ per row from the instancer, or NaN.
 
   Includes the part that the angular velocity causes at the body's position.
-- `InstancedPhysics.angular_velocities() -> ImmSpan[Float32, origin_of(self)]`  
+- `InstancedPhysics.angular_velocities() -> ImmSpan[Float32, origin_of(self)]`\
   World angular velocity XYZ per row in degrees per second, or NaN.
-- `InstancedPhysics.write[dtype: DType](stage: Stage, positions: ImmSpan[Scalar[dtype], _], orientations: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+- `InstancedPhysics.write[dtype: DType](stage: Stage, positions: ImmSpan[Scalar[dtype], _], orientations: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`\
   Author new world poses, XYZ and WXYZ per row, into the instancer.
 
   Rows of static shapes are ignored and instances without a row keep their pose. Orientations go to `orientationsf`, which USD prefers over the half precision `orientations`; existing values are copied there. An instance stores one pose, so a prototype with several bodies raises `unsupported`. Authored velocities and accelerations are blocked at `time`, since USD would apply them to the new poses. The views keep the captured state.
@@ -632,15 +632,15 @@ Fields: `physics: PhysicsSnapshot`
 
 Owned SDK layers and explicit edit targets; no implicit layer flattening.
 
-- `save_layers(stage: Stage, *, session: Bool = False)`  
+- `save_layers(stage: Stage, *, session: Bool = False)`\
   Save contributing dirty layers, or only session layers, using SDK policy.
-- `rename_prim(stage: Stage, path: String, destination: String)`  
+- `rename_prim(stage: Stage, path: String, destination: String)`\
   Move or rename a prim to an absolute path; paths that target it follow.
-- `remove_prim(stage: Stage, path: String)`  
+- `remove_prim(stage: Stage, path: String)`\
   Delete a prim with its descendants and the relationship targets to it.
-- `add_inherit(stage: Stage, path: String, target: String)`  
+- `add_inherit(stage: Stage, path: String, target: String)`\
   Add an inherit arc to a class or prim path at the current edit target.
-- `add_specialize(stage: Stage, path: String, target: String)`  
+- `add_specialize(stage: Stage, path: String, target: String)`\
   Add a specialize arc, which stays weaker than all other arcs.
 
 ### `LayerOffset`
@@ -658,39 +658,39 @@ every open stage. `create=True` creates a new file.
 
 - `Layer(identifier: String, *, create: Bool = False, anonymous: Bool = False)`
 - `Layer(stage: Stage, *, session: Bool = False)`
-- `Layer.anonymous(tag: String = "scratch.usda") -> Self`  
+- `Layer.anonymous(tag: String = "scratch.usda") -> Self`\
   Create an in-memory layer; the tag's extension selects the file format.
-- `Layer.identifier() -> String`  
+- `Layer.identifier() -> String`\
   SDK identifier, for example for `mute_layer`.
-- `Layer.real_path() -> String`  
+- `Layer.real_path() -> String`\
   Resolved file path; empty for an anonymous layer.
-- `Layer.content() -> String`  
+- `Layer.content() -> String`\
   Serialize this layer alone as USDA text.
-- `Layer.dirty() -> Bool`  
+- `Layer.dirty() -> Bool`\
   Whether the layer has unsaved edits.
-- `Layer.is_anonymous() -> Bool`  
+- `Layer.is_anonymous() -> Bool`\
   Whether the layer exists only in memory.
-- `Layer.save()`  
+- `Layer.save()`\
   Save to the layer's own file; anonymous layers need `export`.
-- `Layer.export(filename: String)`  
+- `Layer.export(filename: String)`\
   Write a copy without flattening; this layer keeps its identity.
-- `Layer.replace_content(text: String)`  
+- `Layer.replace_content(text: String)`\
   Parse USDA separately before replacing this layer's content.
-- `Layer.sublayers() -> List[String]`  
+- `Layer.sublayers() -> List[String]`\
   Authored sublayer paths from strongest to weakest.
-- `Layer.set_sublayers(paths: List[String])`  
+- `Layer.set_sublayers(paths: List[String])`\
   Replace the sublayer list, strongest first.
-- `Layer.field_names(path: String = "/") -> List[String]`  
+- `Layer.field_names(path: String = "/") -> List[String]`\
   Names of the authored fields at a prim or property path; `/` is the layer.
-- `Layer.sublayer_offsets() -> List[LayerOffset]`  
+- `Layer.sublayer_offsets() -> List[LayerOffset]`\
   Time mapping per sublayer, in the order of `sublayers`.
-- `Layer.set_sublayer_offset(index: Int, offset: Float64, scale: Float64 = 1)`  
+- `Layer.set_sublayer_offset(index: Int, offset: Float64, scale: Float64 = 1)`\
   Author the time mapping of the sublayer at this index.
-- `Layer.override_prim(path: String)`  
+- `Layer.override_prim(path: String)`\
   Ensure a local over without changing an existing prim's specifier.
-- `Layer.remove_variant(path: String, set_name: String, variant: String)`  
+- `Layer.remove_variant(path: String, set_name: String, variant: String)`\
   Remove this layer's variant definition; retain authored selections.
-- `Layer.remove_variant_set(path: String, set_name: String)`  
+- `Layer.remove_variant_set(path: String, set_name: String)`\
   Remove this layer's variant set with all its variants.
 
 ### `NamespaceCheck`
@@ -699,7 +699,7 @@ Result of a namespace preflight.
 
 Fields: `errors: List[String]`, `warnings: List[String]`
 
-- `NamespaceCheck.can_apply() -> Bool`  
+- `NamespaceCheck.can_apply() -> Bool`\
   Whether there are no errors; warnings do not prevent the edit.
 
 ### `NamespaceEditor`
@@ -710,31 +710,31 @@ Only loaded and composed dependencies are visible. Unselected variants and
 unloaded payloads require separate edits, as with the SDK namespace editor.
 
 - `NamespaceEditor(stage: Stage, *, allow_relocates: Bool = True)`
-- `NamespaceEditor.add_dependent_stage(stage: Stage)`  
+- `NamespaceEditor.add_dependent_stage(stage: Stage)`\
   Also update paths in this stage that target the edited objects.
-- `NamespaceEditor.move_prim(source: String, destination: String)`  
+- `NamespaceEditor.move_prim(source: String, destination: String)`\
   Queue a move or rename to an absolute path; `apply` performs it.
-- `NamespaceEditor.delete_prim(path: String)`  
+- `NamespaceEditor.delete_prim(path: String)`\
   Queue a deletion with all descendants; `apply` performs it.
-- `NamespaceEditor.move_property(source: String, destination: String)`  
+- `NamespaceEditor.move_property(source: String, destination: String)`\
   Queue a move or rename of a property path, for example `/A.size`.
-- `NamespaceEditor.delete_property(path: String)`  
+- `NamespaceEditor.delete_property(path: String)`\
   Queue the deletion of a property path, for example `/A.size`.
-- `NamespaceEditor.check() -> NamespaceCheck`  
+- `NamespaceEditor.check() -> NamespaceCheck`\
   Preflight the queued edits without changing anything.
-- `NamespaceEditor.apply()`  
+- `NamespaceEditor.apply()`\
   Apply the queued edits; errors of the preflight raise before any change.
 
 ### `EditTarget`
 
 Retain an SDK edit mapping and its stage; applying to another stage fails.
-    
+
 
 - `EditTarget(stage: Stage)`
 - `EditTarget(stage: Stage, layer: Layer, *, reference_prim: String = "")`
-- `EditTarget.apply(stage: Stage)`  
+- `EditTarget.apply(stage: Stage)`\
   Direct further edits of this stage to the retained target.
-- `EditTarget.map_to_spec_path(path: String) -> String`  
+- `EditTarget.map_to_spec_path(path: String) -> String`\
   Path in the target layer that a composed scene path is authored to.
 
 ## `usd_mojo.materialx`
@@ -749,19 +749,19 @@ XML version upgrades follow MaterialX. The source file changes only on save.
 Instances are not shared concurrently. Generated shaders own their state.
 
 - `MaterialXDocument(filename: String, library_path: String)`
-- `MaterialXDocument.validate() -> List[String]`  
+- `MaterialXDocument.validate() -> List[String]`\
   SDK diagnostics; an empty list means the document validates.
-- `MaterialXDocument.renderables() -> List[String]`  
+- `MaterialXDocument.renderables() -> List[String]`\
   Name paths of the renderable outputs and materials.
-- `MaterialXDocument.content() -> String`  
+- `MaterialXDocument.content() -> String`\
   Serialize the document as XML.
-- `MaterialXDocument.nodes() -> List[String]`  
+- `MaterialXDocument.nodes() -> List[String]`\
   Name paths of all nodes, including those in node graphs.
-- `MaterialXDocument.set_input(node: String, name: String, type_name: String, value: String)`  
+- `MaterialXDocument.set_input(node: String, name: String, type_name: String, value: String)`\
   Set a node input from MaterialX value text, for example `0.1, 0.2, 0.3`.
-- `MaterialXDocument.save(filename: String)`  
+- `MaterialXDocument.save(filename: String)`\
   Write the document as XML to this file.
-- `MaterialXDocument.shader(element: String, *, target: String = "msl") -> MaterialXShader`  
+- `MaterialXDocument.shader(element: String, *, target: String = "msl") -> MaterialXShader`\
   Generate a shader for a renderable; `target` is `msl` or `glsl`.
 
 ### `MaterialXShader`
@@ -769,9 +769,9 @@ Instances are not shared concurrently. Generated shaders own their state.
 SDK-generated shader, independent of later document edits or closure.
 
 - `MaterialXShader(document: MaterialXDocument, element: String, *, target: String = "msl")`
-- `MaterialXShader.source(stage: String = "pixel") -> String`  
+- `MaterialXShader.source(stage: String = "pixel") -> String`\
   Generated source; `stage` is `vertex` or `pixel`.
-- `MaterialXShader.render(width: Int, height: Int) -> MaterialXImage`  
+- `MaterialXShader.render(width: Int, height: Int) -> MaterialXImage`\
   Render in texture space with Metal on the main thread.
 
 ### `MaterialXImage`
@@ -784,7 +784,7 @@ platform helper owns a hidden window. Images contain no borrowed GPU resource.
 Fields: `width: Int`, `height: Int`
 
 - `MaterialXImage(shader: MaterialXShader, width: Int, height: Int)`
-- `MaterialXImage.pixels() -> ImmSpan[Float32, origin_of(self)]`  
+- `MaterialXImage.pixels() -> ImmSpan[Float32, origin_of(self)]`\
   Borrow the packed RGBA components.
 
 ## `usd_mojo.mesh_batch`
@@ -801,70 +801,70 @@ Face indices are local to each geometry. Parallel extraction is opt-in and
 uses the SDK's read-only work scheduler; callers must not mutate the stage
 or its shared layers during capture.
 
-- `MeshBatch(stage: Stage, root: String = "/", time: TimeCode = .default, *, include_instance_proxies: Bool = True, parallel: Bool = False, include_surface_data: Bool = False, include_materials: Bool = False, material_purpose: String = "")`  
+- `MeshBatch(stage: Stage, root: String = "/", time: TimeCode = .default, *, include_instance_proxies: Bool = True, parallel: Bool = False, include_surface_data: Bool = False, include_materials: Bool = False, material_purpose: String = "")`\
   `material_purpose` is empty for all purposes, `preview`, `full` or `physics`.
-- `MeshBatch.paths() -> List[String]`  
+- `MeshBatch.paths() -> List[String]`\
   Mesh instance paths in traversal order.
-- `MeshBatch.sources() -> List[String]`  
+- `MeshBatch.sources() -> List[String]`\
   Unique geometry-source keys (prototype paths are snapshot-local).
-- `MeshBatch.points() -> ImmSpan[Float32, origin_of(self)]`  
+- `MeshBatch.points() -> ImmSpan[Float32, origin_of(self)]`\
   Packed local XYZ points in source order.
-- `MeshBatch.face_counts() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.face_counts() -> ImmSpan[Int32, origin_of(self)]`\
   Vertices per face for all sources, in source order.
-- `MeshBatch.face_indices() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.face_indices() -> ImmSpan[Int32, origin_of(self)]`\
   Indices are local to each unique source's point interval.
-- `MeshBatch.point_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `MeshBatch.point_offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Source boundaries counted in points, not scalar components.
-- `MeshBatch.face_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `MeshBatch.face_offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Source boundaries counted in faces.
-- `MeshBatch.index_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `MeshBatch.index_offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Source boundaries counted in face indices.
-- `MeshBatch.geometry_indices() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.geometry_indices() -> ImmSpan[Int32, origin_of(self)]`\
   Map each instance path to one unique source index.
-- `MeshBatch.surface_indices() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.surface_indices() -> ImmSpan[Int32, origin_of(self)]`\
   Map each instance to its resolved normals/UV record, independently of topology.
-- `MeshBatch.transforms() -> ImmSpan[Float64, origin_of(self)]`  
+- `MeshBatch.transforms() -> ImmSpan[Float64, origin_of(self)]`\
   Packed USD row-vector world transforms, one per instance.
-- `MeshBatch.normals() -> ImmSpan[Float32, origin_of(self)]`  
+- `MeshBatch.normals() -> ImmSpan[Float32, origin_of(self)]`\
   Flattened resolved XYZ normals when surface capture was requested.
-- `MeshBatch.uvs() -> ImmSpan[Float32, origin_of(self)]`  
+- `MeshBatch.uvs() -> ImmSpan[Float32, origin_of(self)]`\
   Flattened resolved UV pairs from the st primvar.
-- `MeshBatch.normal_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `MeshBatch.normal_offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Surface record boundaries in normals, not scalar components.
-- `MeshBatch.uv_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `MeshBatch.uv_offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Surface record boundaries in UV pairs, not scalar components.
-- `MeshBatch.normal_interpolations() -> List[String]`  
+- `MeshBatch.normal_interpolations() -> List[String]`\
   One interpolation per surface record; empty when absent.
-- `MeshBatch.uv_interpolations() -> List[String]`  
+- `MeshBatch.uv_interpolations() -> List[String]`\
   One interpolation per surface record; empty when absent.
-- `MeshBatch.materials() -> List[String]`  
+- `MeshBatch.materials() -> List[String]`\
   Bound material paths; their order defines the material index.
 
   Instances of a prototype share its material, under the path of the first. This and the other material views are empty without `include_materials`.
-- `MeshBatch.mesh_materials() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.mesh_materials() -> ImmSpan[Int32, origin_of(self)]`\
   Material index per instance path for the whole mesh, or -1.
-- `MeshBatch.face_records() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.face_records() -> ImmSpan[Int32, origin_of(self)]`\
   Face material record per instance path, or -1 if the mesh has no material subsets and `mesh_materials` covers every face.
-- `MeshBatch.face_materials() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshBatch.face_materials() -> ImmSpan[Int32, origin_of(self)]`\
   Material index or -1 for every face of each record.
 
   Faces outside all subsets have the material of the mesh. If subsets overlap, the first one counts.
-- `MeshBatch.face_material_offsets() -> ImmSpan[Int64, origin_of(self)]`  
+- `MeshBatch.face_material_offsets() -> ImmSpan[Int64, origin_of(self)]`\
   Face material record boundaries counted in faces.
 
 ## `usd_mojo.metadata`
 
 Owned SDK metadata, including nested dictionaries and opaque list operations.
 
-- `set_metadata(stage: Stage, key: String, value: Metadata, *, path: String = "", attribute: String = "", dictionary: String = "")`  
+- `set_metadata(stage: Stage, key: String, value: Metadata, *, path: String = "", attribute: String = "", dictionary: String = "")`\
   Author metadata of the stage, a prim (`path`) or an attribute.
 
   `dictionary` selects a nested key such as `outer:inner`.
-- `clear_metadata(stage: Stage, key: String, *, path: String = "", attribute: String = "", dictionary: String = "")`  
+- `clear_metadata(stage: Stage, key: String, *, path: String = "", attribute: String = "", dictionary: String = "")`\
   Remove the edit target's opinion; the arguments match `set_metadata`.
-- `set_layer_field(layer: Layer, key: String, value: Metadata, *, path: String = "/")`  
+- `set_layer_field(layer: Layer, key: String, value: Metadata, *, path: String = "/")`\
   Author a raw field of an existing prim or property spec in this layer.
-- `clear_layer_field(layer: Layer, key: String, *, path: String = "/")`  
+- `clear_layer_field(layer: Layer, key: String, *, path: String = "/")`\
   Remove a raw field from this layer; weaker layers are unaffected.
 
 ### `CompositionArc`
@@ -892,23 +892,23 @@ Reading copies the value. Edits take effect only through `set_metadata` or
 - `Metadata(layer: Layer, key: String, *, path: String = "/")`
 - `Metadata(items: List[String], *, kind: String = "path", operation: String = "explicit")`
 - `Metadata(arcs: List[CompositionArc], *, payloads: Bool = False, operation: String = "prepend")`
-- `Metadata.type_name() -> String`  
+- `Metadata.type_name() -> String`\
   SDK C++ type name, also for values that `value` does not support.
-- `Metadata.is_dictionary() -> Bool`  
+- `Metadata.is_dictionary() -> Bool`\
   Whether `keys`, `set` and `erase` apply.
-- `Metadata.keys() -> List[String]`  
+- `Metadata.keys() -> List[String]`\
   Sorted keys of this dictionary level.
-- `Metadata.value() -> Value`  
+- `Metadata.value() -> Value`\
   Convert a base value; dictionaries and list operations raise.
-- `Metadata.set(key: String, value: Metadata)`  
+- `Metadata.set(key: String, value: Metadata)`\
   Insert or replace a copy of `value` under this key.
-- `Metadata.erase(key: String)`  
+- `Metadata.erase(key: String)`\
   Remove a key; a missing key is no error.
-- `Metadata.items(operation: String = "explicit") -> List[String]`  
+- `Metadata.items(operation: String = "explicit") -> List[String]`\
   Items of a path, token or string list for one list operation.
 
   `operation` is `explicit`, `prepend`, `append`, `delete`, `add` or `order`.
-- `Metadata.arcs(operation: String = "prepend") -> List[CompositionArc]`  
+- `Metadata.arcs(operation: String = "prepend") -> List[CompositionArc]`\
   References or payloads of one list operation, as for `items`.
 
 ## `usd_mojo.physics`
@@ -919,39 +919,39 @@ Mass/density zero and inertia zero retain USD's request for derived values.
 Schema readers do not integrate physics or select solver-specific defaults.
 They keep authored values; `PhysicsSnapshot` holds what the SDK parser derives.
 
-- `read_mass(stage: Stage, path: String, time: TimeCode = .default) -> MassData`  
+- `read_mass(stage: Stage, path: String, time: TimeCode = .default) -> MassData`\
   Read authored mass properties; without `PhysicsMassAPI` all are unset.
-- `read_body(stage: Stage, path: String, time: TimeCode = .default) -> BodyData`  
+- `read_body(stage: Stage, path: String, time: TimeCode = .default) -> BodyData`\
   Read a rigid body; a prim without `PhysicsRigidBodyAPI` raises.
-- `read_material(stage: Stage, collider_path: String, time: TimeCode = .default) -> MaterialData`  
+- `read_material(stage: Stage, collider_path: String, time: TimeCode = .default) -> MaterialData`\
   Read the physics material bound to or inherited by a collider.
 
   The SDK parser ignores the binding if the collider lacks `MaterialBindingAPI`.
-- `read_drive(stage: Stage, path: String, instance: String, time: TimeCode = .default) -> DriveData`  
+- `read_drive(stage: Stage, path: String, instance: String, time: TimeCode = .default) -> DriveData`\
   Read the drive for one axis.
 
   `instance` is `angular`, `linear`, `transX` to `transZ`, `rotX` to `rotZ` or `distance`.
-- `read_joint_frame(stage: Stage, path: String, time: TimeCode = .default) -> JointFrameData`  
+- `read_joint_frame(stage: Stage, path: String, time: TimeCode = .default) -> JointFrameData`\
   Read common frame and break limits on a physics joint.
-- `read_spherical_joint(stage: Stage, path: String, time: TimeCode = .default) -> SphericalJointData`  
+- `read_spherical_joint(stage: Stage, path: String, time: TimeCode = .default) -> SphericalJointData`\
   Preserve USD cone angles in degrees, including negative unset limits.
-- `read_distance_joint(stage: Stage, path: String, time: TimeCode = .default) -> DistanceJointData`  
+- `read_distance_joint(stage: Stage, path: String, time: TimeCode = .default) -> DistanceJointData`\
   Preserve USD stage-distance limits and negative unset values.
-- `read_axis_limit(stage: Stage, path: String, instance: String, time: TimeCode = .default) -> AxisLimitData`  
+- `read_axis_limit(stage: Stage, path: String, instance: String, time: TimeCode = .default) -> AxisLimitData`\
   Read a multiple-apply PhysicsLimitAPI instance without altering sentinels.
-- `read_joint(stage: Stage, path: String, time: TimeCode = .default) -> JointData`  
+- `read_joint(stage: Stage, path: String, time: TimeCode = .default) -> JointData`\
   Read a fixed, revolute or prismatic joint with its drive.
 
   The other joint types have their own readers.
-- `read_physics_scene(stage: Stage, path: String, time: TimeCode = .default) -> PhysicsSceneData`  
+- `read_physics_scene(stage: Stage, path: String, time: TimeCode = .default) -> PhysicsSceneData`\
   Return authored/schema-fallback values, including USD gravity sentinels.
-- `resolve_physics_scene(stage: Stage, path: String, time: TimeCode = .default) -> PhysicsSceneData`  
+- `resolve_physics_scene(stage: Stage, path: String, time: TimeCode = .default) -> PhysicsSceneData`\
   Resolve gravity defaults and normalize direction in stage units.
-- `read_collision(stage: Stage, path: String, time: TimeCode = .default) -> CollisionData`  
+- `read_collision(stage: Stage, path: String, time: TimeCode = .default) -> CollisionData`\
   Read a collider; a prim without `PhysicsCollisionAPI` raises.
 
   `material` is the one bound to the collider itself. Face subsets of a mesh have their own; pass their paths to `read_material`.
-- `physics_inventory(stage: Stage, *, include_instance_proxies: Bool = False) -> PhysicsInventory`  
+- `physics_inventory(stage: Stage, *, include_instance_proxies: Bool = False) -> PhysicsInventory`\
   Discover active physics objects without expanding inactive payloads.
 
   Unrecognized joint types remain visible to runtime adapters rather than being silently treated as supported joints.
@@ -1052,7 +1052,7 @@ Frozen descriptors from the official USD physics parser.
 ### `PhysicsDescriptor`
 
 Object identity in a parsed scene; kind disambiguates a prim with multiple roles.
-    
+
 
 Fields: `path: String`, `kind: String`, `valid: Bool`
 
@@ -1076,29 +1076,29 @@ Owns descriptors including connectivity, resolved shape frames, limits,
 drives, collision groups and authored mass data. Values retain USD units;
 no physics simulation or mass derivation is performed.
 
-- `PhysicsSnapshot(stage: Stage, *, check_issues: Bool = False)`  
+- `PhysicsSnapshot(stage: Stage, *, check_issues: Bool = False)`\
   Parse the whole stage; `check_issues` enables `issues`.
-- `PhysicsSnapshot(stage: Stage, include_paths: List[String], exclude_paths: List[String], *, check_issues: Bool = False)`  
+- `PhysicsSnapshot(stage: Stage, include_paths: List[String], exclude_paths: List[String], *, check_issues: Bool = False)`\
   Parse selected composed subtrees, excluding specified paths.
 
   An include path without a prim raises `not_found`.
 
   `check_issues` compares the input with the parser's result for `issues`.
-- `PhysicsSnapshot.descriptors() -> List[PhysicsDescriptor]`  
+- `PhysicsSnapshot.descriptors() -> List[PhysicsDescriptor]`\
   Return stable snapshot order and SDK validity for every object.
-- `PhysicsSnapshot.issues() -> List[PhysicsIssue]`  
+- `PhysicsSnapshot.issues() -> List[PhysicsIssue]`\
   Return input the parser reinterpreted, ordered by path and property.
 
   Descriptors keep the SDK's values and validity. An unknown axis is parsed as X, a joint to a missing prim as a joint to the world, a revolute or cone limit with one bound as disabled and an unknown drive type as force. Only the first joint target is parsed. A zero quaternion becomes no rotation; limits and drives that the joint type does not read are ignored. Negative finite gravity stays negative although the schema defines it as a request for earth gravity. A bound or inherited physics material is ignored if the collider has no MaterialBindingAPI. Transform rotations of ancestors and joint targets are included, also outside the selected subtrees.
 
   Raises unless the snapshot was created with `check_issues=True`.
-- `PhysicsSnapshot.field_names(index: Int) -> List[String]`  
+- `PhysicsSnapshot.field_names(index: Int) -> List[String]`\
   Return typed numerical/token fields available for the descriptor.
-- `PhysicsSnapshot.link_names(index: Int) -> List[String]`  
+- `PhysicsSnapshot.link_names(index: Int) -> List[String]`\
   Return relationship groups available for the descriptor.
-- `PhysicsSnapshot.value(index: Int, name: String) -> Value`  
+- `PhysicsSnapshot.value(index: Int, name: String) -> Value`\
   Read an owned typed field without accessing the original stage.
-- `PhysicsSnapshot.links(index: Int, name: String) -> List[String]`  
+- `PhysicsSnapshot.links(index: Int, name: String) -> List[String]`\
   Read resolved prim paths for a relationship group.
 
 ## `usd_mojo.poses`
@@ -1120,9 +1120,9 @@ earlier operations stay in the file without effect; use another layer as edit
 target to keep their order too. With time codes this
 records an animation whose rotations are interpolated correctly.
 
-- `PoseWriter(stage: Stage, paths: List[String], time: TimeCode = .default)`  
+- `PoseWriter(stage: Stage, paths: List[String], time: TimeCode = .default)`\
   Read scales and ancestors at `time`, without editing the stage.
-- `PoseWriter.write[dtype: DType](stage: Stage, positions: ImmSpan[Scalar[dtype], _], orientations: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`  
+- `PoseWriter.write[dtype: DType](stage: Stage, positions: ImmSpan[Scalar[dtype], _], orientations: ImmSpan[Scalar[dtype], _], time: TimeCode = .default)`\
   Author XYZ and WXYZ per prim in stage units as one change.
 
   `dtype` is Float32 or Float64. Orientations are normalized. Invalid numbers raise before any edit. The first write to an edit target raises if a stronger opinion hides the pose. Default poses have no effect at time codes if the writer's operations have samples. The first sample also authors the unchanged default pose, which `PhysicsSnapshot` reads.
@@ -1131,15 +1131,15 @@ records an animation whose rotations are interpolated correctly.
 
 Lights and render products as a renderer or a sensor needs them.
 
-- `read_light(stage: Stage, path: String, time: TimeCode = .default) -> LightData`  
+- `read_light(stage: Stage, path: String, time: TimeCode = .default) -> LightData`\
   Read any prim with `LightAPI`; find them with `find_prims(stage, schema="LightAPI")`.
 
   Connected inputs give their own value, not that of the source. Light linking is in the collections `lightLink` and `shadowLink`; see `collection_members`.
-- `read_render_product(stage: Stage, path: String, time: TimeCode = .default) -> RenderProductData`  
+- `read_render_product(stage: Stage, path: String, time: TimeCode = .default) -> RenderProductData`\
   Read one `RenderProduct` by itself, as simulators author them per sensor.
 
   Renderer settings of a vendor, such as `omni:rtx:`, are ordinary attributes; see `property_names` and `AttributeColumn`.
-- `read_render_settings(stage: Stage, path: String) -> List[RenderProductData]`  
+- `read_render_settings(stage: Stage, path: String) -> List[RenderProductData]`\
   Products that a `RenderSettings` prim lists, resolved by the SDK.
 
   A product takes over every value that it does not author itself from the settings.
@@ -1183,49 +1183,49 @@ Owned SDK resolver contexts; plugin-defined context syntax stays with Ar.
 
 Own an asset resolver context for opening stages and resolving paths.
 
-- `ResolverContext(paths: List[String])`  
+- `ResolverContext(paths: List[String])`\
   Create an ArDefaultResolverContext from explicit search directories.
-- `ResolverContext(configuration: String)`  
+- `ResolverContext(configuration: String)`\
   Delegate context parsing to the active SDK resolver/plugin.
 
 ## `usd_mojo.scene`
 
 SDK-evaluated geometry and skeleton data; transforms retain USD row order.
 
-- `visibility(stage: Stage, path: String, time: TimeCode = .default) -> String`  
+- `visibility(stage: Stage, path: String, time: TimeCode = .default) -> String`\
   Computed visibility including ancestors: `inherited` or `invisible`.
-- `purpose(stage: Stage, path: String) -> String`  
+- `purpose(stage: Stage, path: String) -> String`\
   Computed purpose including ancestors: `default`, `render`, `proxy` or `guide`.
-- `world_bounds(stage: Stage, path: String, time: TimeCode = .default, *, purposes: List[String] = [String("default")]) -> Value`  
+- `world_bounds(stage: Stage, path: String, time: TimeCode = .default, *, purposes: List[String] = [String("default")]) -> Value`\
   Aligned world-space min/max float64 triples; empty bounds raise not_found.
-- `inherited_primvar(stage: Stage, path: String, name: String, time: TimeCode = .default) -> Value`  
+- `inherited_primvar(stage: Stage, path: String, name: String, time: TimeCode = .default) -> Value`\
   Find the SDK-inheritable primvar and expand its indices/elementSize.
-- `instance_transforms(stage: Stage, path: String, time: TimeCode = .default, *, include_prototype: Bool = True) -> Value`  
+- `instance_transforms(stage: Stage, path: String, time: TimeCode = .default, *, include_prototype: Bool = True) -> Value`\
   All local matrices, including masked instances, aligned with protoIndices.
-- `instance_mask(stage: Stage, path: String, time: TimeCode = .default) -> Value`  
+- `instance_mask(stage: Stage, path: String, time: TimeCode = .default) -> Value`\
   One 0/1 integer per instance; applies inactiveIds and invisibleIds.
-- `bound_material(stage: Stage, path: String, material_purpose: String = "") -> String`  
+- `bound_material(stage: Stage, path: String, material_purpose: String = "") -> String`\
   Path of the resolved material, or an empty string.
 
   `material_purpose` is empty for all purposes, `preview` or `full`.
-- `skeleton_joints(stage: Stage, path: String) -> Value`  
+- `skeleton_joints(stage: Stage, path: String) -> Value`\
   Joint order of a skeleton as a `token[]` value.
-- `joint_transforms(stage: Stage, path: String, time: TimeCode = .default) -> Value`  
+- `joint_transforms(stage: Stage, path: String, time: TimeCode = .default) -> Value`\
   Animated joint matrices in skeleton space, in joint order.
-- `skinning_transforms(stage: Stage, path: String, time: TimeCode = .default) -> Value`  
+- `skinning_transforms(stage: Stage, path: String, time: TimeCode = .default) -> Value`\
   Matrices from bind pose to animated pose, in joint order.
-- `skinned_points(stage: Stage, skeleton: String, mesh: String, time: TimeCode = .default) -> Value`  
+- `skinned_points(stage: Stage, skeleton: String, mesh: String, time: TimeCode = .default) -> Value`\
   SDK blend shapes/inbetweens followed by joint skinning, in skeleton space.
 
   Without joint influences the points stay in the space of the mesh.
-- `collection_members(stage: Stage, path: String, name: String) -> List[String]`  
+- `collection_members(stage: Stage, path: String, name: String) -> List[String]`\
   Paths that a collection includes, with expansion and exclusions applied.
 
 ## `usd_mojo.schema`
 
 Resolved schema properties, relationships and connections at one time.
 
-- `schema_properties(name: String, *, api: Bool = False) -> List[String]`  
+- `schema_properties(name: String, *, api: Bool = False) -> List[String]`\
   Property names of a typed schema, or of an API schema with `api=True`.
 
 ### `SchemaSnapshot`
@@ -1237,19 +1237,19 @@ curve, subdivision, skeleton and plugin properties use their USD names.
 Reading properties does not evaluate a renderer, simulator or tessellator.
 
 - `SchemaSnapshot(stage: Stage, path: String, time: TimeCode = .default)`
-- `SchemaSnapshot(batch: SchemaBatch, index: Int)`  
+- `SchemaSnapshot(batch: SchemaBatch, index: Int)`\
   Create an independent snapshot from the frozen batch.
-- `SchemaSnapshot.attributes() -> List[String]`  
+- `SchemaSnapshot.attributes() -> List[String]`\
   All attribute names, including schema fallbacks.
-- `SchemaSnapshot.missing_values() -> List[String]`  
+- `SchemaSnapshot.missing_values() -> List[String]`\
   Names of the attributes without a value at the captured time.
-- `SchemaSnapshot.relationships() -> List[String]`  
+- `SchemaSnapshot.relationships() -> List[String]`\
   All relationship names.
-- `SchemaSnapshot.value(name: String) -> Value`  
+- `SchemaSnapshot.value(name: String) -> Value`\
   Resolved value; an attribute without one raises `not_found`.
-- `SchemaSnapshot.targets(name: String) -> List[String]`  
+- `SchemaSnapshot.targets(name: String) -> List[String]`\
   Forwarded relationship targets.
-- `SchemaSnapshot.connections(name: String) -> List[String]`  
+- `SchemaSnapshot.connections(name: String) -> List[String]`\
   Direct attribute connections, which are not followed.
 
 ### `SchemaBatch`
@@ -1260,18 +1260,18 @@ One native traversal captures all requested prims at the given time. The
 stage and batch may be destroyed before consumers use an owned item.
 
 - `SchemaBatch(stage: Stage, paths: List[String], time: TimeCode = .default)`
-- `SchemaBatch.paths() -> List[String]`  
+- `SchemaBatch.paths() -> List[String]`\
   Return captured paths in the requested order.
-- `SchemaBatch.types() -> List[String]`  
+- `SchemaBatch.types() -> List[String]`\
   Return corresponding composed prim type names.
-- `SchemaBatch.snapshot(index: Int) -> SchemaSnapshot`  
+- `SchemaBatch.snapshot(index: Int) -> SchemaSnapshot`\
   Return an independently owned item without querying the stage.
 
 ## `usd_mojo.shading`
 
 Reachable shader connections with explicit render-context selection.
 
-- `shader_graph(stage: Stage, material: String, render_context: String = "") -> ShaderGraph`  
+- `shader_graph(stage: Stage, material: String, render_context: String = "") -> ShaderGraph`\
   Preserve connection edges, including cycles and missing sources.
 
   This describes a network; it does not evaluate shader implementations. Each node's values are available through SchemaSnapshot. Each terminal falls back to the universal output when its context has no SDK-resolved shader source. Invalid context edges remain as diagnostics.
@@ -1294,7 +1294,7 @@ Fields: `nodes: List[String]`, `connections: List[ShaderConnection]`
 
 Bounded change invalidation and frozen, owned scenes for runtime handoff.
 
-- `poll_changes(stage: Stage) -> ChangeSet`  
+- `poll_changes(stage: Stage) -> ChangeSet`\
   Read notices since the last poll. all_dirty requires a full refresh.
 
   Generation counts SDK notices, not edit transactions. Notice buffering is bounded at 8192 paths; a lost history requests a full refresh. Runtime caches have independent generation cursors and do not consume this poll.
@@ -1322,45 +1322,45 @@ mask excluding those objects; flattening must not silently discard it.
 Fields: `generation: UInt64`
 
 - `SceneSnapshot(stage: Stage, time: TimeCode = .default)`
-- `SceneSnapshot.paths() -> List[String]`  
+- `SceneSnapshot.paths() -> List[String]`\
   Prim paths in traversal order, aligned with `types` and `transforms`.
-- `SceneSnapshot.types() -> List[String]`  
+- `SceneSnapshot.types() -> List[String]`\
   Prim type name per path.
-- `SceneSnapshot.prototypes() -> List[String]`  
+- `SceneSnapshot.prototypes() -> List[String]`\
   Prototype path per prim, or an empty string if it is no instance.
-- `SceneSnapshot.transforms() -> ImmSpan[Float64, origin_of(self)]`  
+- `SceneSnapshot.transforms() -> ImmSpan[Float64, origin_of(self)]`\
   Borrow 16 row-major world matrix values per path.
-- `SceneSnapshot.value(path: String, name: String, time: TimeCode = .default) -> Value`  
+- `SceneSnapshot.value(path: String, name: String, time: TimeCode = .default) -> Value`\
   Read an attribute from the frozen scene.
-- `SceneSnapshot.export(filename: String)`  
+- `SceneSnapshot.export(filename: String)`\
   Write the frozen, flattened scene to a file.
 
 ### `SceneUpdate`
 
 Dirty composed prim paths; rebuilt indicates changed topology or notice overflow.
-    
+
 
 Fields: `generation: UInt64`, `rebuilt: Bool`, `dirty_prims: List[String]`
 
 ### `RuntimeSceneCache`
 
 Live transform cache with incremental invalidation and retained stage identity.
-    
+
 
 - `RuntimeSceneCache(stage: Stage, time: TimeCode = .default, *, include_instance_proxies: Bool = False)`
-- `RuntimeSceneCache.paths() -> List[String]`  
+- `RuntimeSceneCache.paths() -> List[String]`\
   Return ordered composed prim paths.
-- `RuntimeSceneCache.types() -> List[String]`  
+- `RuntimeSceneCache.types() -> List[String]`\
   Return corresponding prim type names.
-- `RuntimeSceneCache.geometry_sources() -> List[String]`  
+- `RuntimeSceneCache.geometry_sources() -> List[String]`\
   Aligned mesh-source paths; repeated instance proxies share a prototype key.
-- `RuntimeSceneCache.transforms() -> ImmSpan[Float64, origin_of(self)]`  
+- `RuntimeSceneCache.transforms() -> ImmSpan[Float64, origin_of(self)]`\
   Borrow packed matrices until the cache is refreshed.
-- `RuntimeSceneCache.apply_changes(stage: Stage, changes: ChangeSet, time: TimeCode = .default) -> SceneUpdate`  
+- `RuntimeSceneCache.apply_changes(stage: Stage, changes: ChangeSet, time: TimeCode = .default) -> SceneUpdate`\
   Refresh at the supplied current generation; include extra dirty paths.
 
   The stage's retained history prevents incomplete notices hiding edits.
-- `RuntimeSceneCache.refresh(stage: Stage, time: TimeCode = .default) -> SceneUpdate`  
+- `RuntimeSceneCache.refresh(stage: Stage, time: TimeCode = .default) -> SceneUpdate`\
   Refresh from this cache's generation without consuming stage notices.
 
 ## `usd_mojo.splines`
@@ -1404,37 +1404,37 @@ Fields: `type_name: String`, `curve: String`
 - `Spline(type_name: String = "double", *, curve: String = "bezier")`
 - `Spline(stage: Stage, path: String, name: String)`
 - `Spline(other: Spline)`
-- `Spline.set_knot(knot: SplineKnot)`  
+- `Spline.set_knot(knot: SplineKnot)`\
   Insert a knot or replace the one at this time; its metadata is kept.
-- `Spline.knot(time: Float64) -> SplineKnot`  
+- `Spline.knot(time: Float64) -> SplineKnot`\
   Read the knot at exactly this time; without one it raises `not_found`.
-- `Spline.knot_times() -> List[Float64]`  
+- `Spline.knot_times() -> List[Float64]`\
   Knot times in ascending order.
-- `Spline.remove_knot(time: Float64)`  
+- `Spline.remove_knot(time: Float64)`\
   Remove the knot at exactly this time.
-- `Spline.evaluate(time: Float64, *, mode: String = "value") -> Float64`  
+- `Spline.evaluate(time: Float64, *, mode: String = "value") -> Float64`\
   Evaluate at a time code; without a value it raises `not_found`.
 
   `mode` is `value`, `derivative` or `held`. With the prefix `pre_`, as in `pre_value`, the result is the limit from the left.
-- `Spline.set_extrapolation(mode: String, *, before: Bool = False, slope: Float64 = 0, boundary: Optional[Float64] = None)`  
+- `Spline.set_extrapolation(mode: String, *, before: Bool = False, slope: Float64 = 0, boundary: Optional[Float64] = None)`\
   Set the behavior after the last knot, or before the first one.
 
   `mode` is `block`, `held`, `linear`, `sloped`, `repeat`, `reset` or `oscillate`. `slope` applies to `sloped` only. The last three loop the whole spline, or the part between this end and the knot at time `boundary`.
-- `Spline.author(stage: Stage, path: String, name: String)`  
+- `Spline.author(stage: Stage, path: String, name: String)`\
   Author a copy as the attribute's value, creating the attribute if needed.
 
   Time samples in the edit target raise, because they would hide it.
-- `Spline.extrapolation(*, before: Bool = False) -> SplineExtrapolation`  
+- `Spline.extrapolation(*, before: Bool = False) -> SplineExtrapolation`\
   Read the behavior after the last knot, or before the first one.
-- `Spline.set_inner_loop(start: Float64, end: Float64, *, before: Int = 0, after: Int = 0, offset: Float64 = 0)`  
+- `Spline.set_inner_loop(start: Float64, end: Float64, *, before: Int = 0, after: Int = 0, offset: Float64 = 0)`\
   Repeat the knots from `start` to `end` before and after that range.
 
   Each repetition adds `offset` to the values. `start` needs a knot.
-- `Spline.inner_loop() -> SplineLoop`  
+- `Spline.inner_loop() -> SplineLoop`\
   Read the loop; `end` equal to `start` means none.
-- `Spline.knot_metadata(time: Float64) -> Metadata`  
+- `Spline.knot_metadata(time: Float64) -> Metadata`\
   Custom data dictionary of the knot at this time.
-- `Spline.set_knot_metadata(time: Float64, data: Metadata)`  
+- `Spline.set_knot_metadata(time: Float64, data: Metadata)`\
   Replace the custom data dictionary of the knot at this time.
 
 ## `usd_mojo.stage`
@@ -1446,7 +1446,7 @@ read-only mesh views borrow an explicit snapshot owner.
 One stage must not be accessed concurrently. Matrix storage and units retain
 USD conventions, allowing applications to choose their own conversions.
 
-- `sdk_version() -> Int`  
+- `sdk_version() -> Int`\
   Return the linked SDK's numeric version, e.g. 2608 for 26.08.
 
 ### `TimeCode`
@@ -1455,7 +1455,7 @@ USD time-code units; default values differ from numeric frame zero.
 
 Fields: `value: Float64`, `is_default: Bool`, `default`
 
-- `TimeCode.at(value: Float64) -> Self`  
+- `TimeCode.at(value: Float64) -> Self`\
   Numeric time code; NaN and infinity are rejected.
 
 ### `MeshData`
@@ -1468,9 +1468,9 @@ not claim to contain a fully prepared render or collision mesh.
 
 Fields: `points: List[Float32]`, `face_vertex_counts: List[Int32]`, `face_vertex_indices: List[Int32]`
 
-- `MeshData.point_count() -> Int`  
+- `MeshData.point_count() -> Int`\
   Number of points, not of components.
-- `MeshData.face_count() -> Int`  
+- `MeshData.face_count() -> Int`\
   Number of polygons.
 
 ### `Stage`
@@ -1482,188 +1482,188 @@ SDK's default load policy. Destruction releases it; save() is explicit.
 Operations author into the current edit target; edit_root() restores root.
 
 - `Stage(filename: String, *, create: Bool = False, load_payloads: Bool = True)`
-- `Stage(filename: String, population_mask: List[String], *, load_payloads: Bool = True, search_paths: List[String] = List[String]())`  
+- `Stage(filename: String, population_mask: List[String], *, load_payloads: Bool = True, search_paths: List[String] = List[String]())`\
   Open directly with a population mask, before composing excluded prims.
 
   An empty mask opens an empty working set; ["/"] includes the full stage. Search paths configure the SDK default asset resolver for this stage.
 - `Stage(filename: String, context: ResolverContext, *, population_mask: List[String] = [String("/")], load_payloads: Bool = True)`
-- `Stage.read_value(path: String, name: String, time: TimeCode = .default) -> Value`  
+- `Stage.read_value(path: String, name: String, time: TimeCode = .default) -> Value`\
   Read a composed attribute of any type that `Value` supports.
-- `Stage.set_value(path: String, name: String, value: Value, time: TimeCode = .default)`  
+- `Stage.set_value(path: String, name: String, value: Value, time: TimeCode = .default)`\
   Author a scalar/array without silently changing its USD type.
 
   Exact signed/unsigned 64-bit integers never pass through Float64. Shape, storage channel and narrowing ranges are checked before authoring.
-- `Stage.add_reference(path: String, asset_path: String, prim_path: String = "", offset: Float64 = 0, scale: Float64 = 1)`  
+- `Stage.add_reference(path: String, asset_path: String, prim_path: String = "", offset: Float64 = 0, scale: Float64 = 1)`\
   Add an external or internal reference at the current edit target.
-- `Stage.add_sublayer(asset_path: String, offset: Float64 = 0, scale: Float64 = 1)`  
+- `Stage.add_sublayer(asset_path: String, offset: Float64 = 0, scale: Float64 = 1)`\
   Add the weakest sublayer to the current edit target's layer.
-- `Stage.set_default_prim(path: String)`  
+- `Stage.set_default_prim(path: String)`\
   Author the root prim that references without a prim path target.
-- `Stage.select_variant(path: String, set_name: String, choice: String, create: Bool = False)`  
+- `Stage.select_variant(path: String, set_name: String, choice: String, create: Bool = False)`\
   Author a variant selection; `create=True` adds a missing set or variant.
-- `Stage.edit_variant(path: String, set_name: String)`  
+- `Stage.edit_variant(path: String, set_name: String)`\
   Author into the selected variant until edit_root() is called.
-- `Stage.edit_root()`  
+- `Stage.edit_root()`\
   Direct further edits to the root layer again.
-- `Stage.add_relationship_target(path: String, name: String, target: String)`  
+- `Stage.add_relationship_target(path: String, name: String, target: String)`\
   Add one target, creating the relationship if needed.
-- `Stage.clear_relationship_targets(path: String, name: String)`  
+- `Stage.clear_relationship_targets(path: String, name: String)`\
   Author an empty target list, which hides weaker targets.
-- `Stage.default_prim() -> String`  
+- `Stage.default_prim() -> String`\
   Path of the default prim, or an empty string.
-- `Stage.material_path(path: String, purpose: String = "") -> String`  
+- `Stage.material_path(path: String, purpose: String = "") -> String`\
   Resolve inherited SDK material bindings for all/preview/full purpose.
-- `Stage.interpolation(path: String, name: String) -> String`  
+- `Stage.interpolation(path: String, name: String) -> String`\
   Read authored interpolation metadata; an empty string means absent.
-- `Stage.apply_schema(path: String, schema: String, instance: String = "")`  
+- `Stage.apply_schema(path: String, schema: String, instance: String = "")`\
   Apply a registered single/multiple-apply API schema after SDK validation.
 
   A name without a registered schema raises `not_found`.
-- `Stage.apply_schema(path: String, schema: String, instance: String = "", *, allow_unregistered: Bool)`  
+- `Stage.apply_schema(path: String, schema: String, instance: String = "", *, allow_unregistered: Bool)`\
   Apply an API schema that may be unknown to the SDK.
 
   With `allow_unregistered` an unknown name is authored as given, for example `PhysxRigidBodyAPI` without its plugin. It defines no properties and gets no validation, so that a misspelling stays unnoticed. Registered schemas are always validated.
-- `Stage.stage_info() -> StageInfo`  
+- `Stage.stage_info() -> StageInfo`\
   Composed time range and rates.
-- `Stage.set_time_range(start: Float64, end: Float64, time_codes_per_second: Float64 = 24, frames_per_second: Float64 = 24)`  
+- `Stage.set_time_range(start: Float64, end: Float64, time_codes_per_second: Float64 = 24, frames_per_second: Float64 = 24)`\
   Author the time range and rates on the stage.
-- `Stage.prim_info(path: String) -> PrimInfo`  
+- `Stage.prim_info(path: String) -> PrimInfo`\
   Type, activation, payload and instancing state of a prim.
-- `Stage.prototype_paths() -> List[String]`  
+- `Stage.prototype_paths() -> List[String]`\
   Prototype paths, which are valid only until the stage recomposes.
-- `Stage.instance_paths() -> List[String]`  
+- `Stage.instance_paths() -> List[String]`\
   Default prim traversal with instance proxies expanded by the SDK.
-- `Stage.all_prim_paths() -> List[String]`  
+- `Stage.all_prim_paths() -> List[String]`\
   SDK TraverseAll: includes inactive/undefined/abstract prims.
-- `Stage.layer_identifiers() -> List[String]`  
+- `Stage.layer_identifiers() -> List[String]`\
   Session, root and sublayers from strongest to weakest.
 
   Layers behind references and payloads are not included; use `dependencies`.
-- `Stage.loadable_paths() -> List[String]`  
+- `Stage.loadable_paths() -> List[String]`\
   Prims with payloads, loaded or not.
-- `Stage.loaded_paths() -> List[String]`  
+- `Stage.loaded_paths() -> List[String]`\
   Prims whose payload is loaded.
-- `Stage.set_payload_loaded(path: String, loaded: Bool)`  
+- `Stage.set_payload_loaded(path: String, loaded: Bool)`\
   Load a prim's payload with its descendants, or unload it.
-- `Stage.add_payload(path: String, asset: String, prim_path: String = "")`  
+- `Stage.add_payload(path: String, asset: String, prim_path: String = "")`\
   Add a payload; an empty `prim_path` selects the default prim.
-- `Stage.set_instanceable(path: String, enabled: Bool)`  
+- `Stage.set_instanceable(path: String, enabled: Bool)`\
   Allow the SDK to share the composition of equal prims.
-- `Stage.variant_sets(path: String) -> List[String]`  
+- `Stage.variant_sets(path: String) -> List[String]`\
   Names of the composed variant sets.
-- `Stage.variant_names(path: String, set_name: String) -> List[String]`  
+- `Stage.variant_names(path: String, set_name: String) -> List[String]`\
   Names of the variants in one set.
-- `Stage.variant_selection(path: String, set_name: String) -> String`  
+- `Stage.variant_selection(path: String, set_name: String) -> String`\
   Composed selection, or an empty string.
-- `Stage.composition_errors() -> List[String]`  
+- `Stage.composition_errors() -> List[String]`\
   SDK composition diagnostics, including unresolved composition arcs.
-- `Stage.connections(path: String, name: String) -> List[String]`  
+- `Stage.connections(path: String, name: String) -> List[String]`\
   Composed connection sources of an attribute.
-- `Stage.attribute_type(path: String, name: String) -> String`  
+- `Stage.attribute_type(path: String, name: String) -> String`\
   USD type name of an attribute, for example `float3[]`.
-- `Stage.time_samples(path: String, name: String) -> List[Float64]`  
+- `Stage.time_samples(path: String, name: String) -> List[Float64]`\
   Authored sample times; empty for a constant value.
-- `Stage.asset_path(path: String, name: String, time: TimeCode = .default, index: Int = 0) -> AssetPathData`  
+- `Stage.asset_path(path: String, name: String, time: TimeCode = .default, index: Int = 0) -> AssetPathData`\
   Read an asset path attribute; `index` selects an array element.
-- `Stage.primvar_info(path: String, name: String) -> PrimvarInfo`  
+- `Stage.primvar_info(path: String, name: String) -> PrimvarInfo`\
   Read how a primvar maps to geometry; `name` includes `primvars:`.
-- `Stage.normals_interpolation(path: String) -> String`  
+- `Stage.normals_interpolation(path: String) -> String`\
   Interpolation of a mesh's `normals` attribute.
-- `Stage.metadata_names(path: String = "", attribute: String = "") -> List[String]`  
+- `Stage.metadata_names(path: String = "", attribute: String = "") -> List[String]`\
   Empty path selects stage metadata; empty attribute selects prim metadata.
-- `Stage.metadata_dictionary_keys(key: String, path: String = "", attribute: String = "", dictionary: String = "") -> List[String]`  
+- `Stage.metadata_dictionary_keys(key: String, path: String = "", attribute: String = "", dictionary: String = "") -> List[String]`\
   Keys of dictionary metadata; `dictionary` selects a nested one.
-- `Stage.read_metadata(key: String, path: String = "", attribute: String = "", dictionary: String = "") -> Value`  
+- `Stage.read_metadata(key: String, path: String = "", attribute: String = "", dictionary: String = "") -> Value`\
   Read a supported typed metadata leaf; dictionaries use explicit keys.
-- `Stage.prim_paths() -> List[String]`  
+- `Stage.prim_paths() -> List[String]`\
   Active, defined, loaded, non-abstract prims; instances unexpanded.
-- `Stage.prim_type(path: String) -> String`  
+- `Stage.prim_type(path: String) -> String`\
   Schema type name, or an empty string for an untyped prim.
-- `Stage.applied_schemas(path: String) -> List[String]`  
+- `Stage.applied_schemas(path: String) -> List[String]`\
   Applied API schemas, including authored names without a registered schema, such as those of an engine plugin that is not installed.
 
   Registered schemas come first in SDK order; the others follow in their composed `apiSchemas` order.
-- `Stage.has_schema(path: String, name: String) -> Bool`  
+- `Stage.has_schema(path: String, name: String) -> Bool`\
   Whether this API schema is applied to the prim itself.
 
   Multiple-apply schemas need their instance, as in `PhysicsDriveAPI:angular`.
-- `Stage.relationship_names(path: String) -> List[String]`  
+- `Stage.relationship_names(path: String) -> List[String]`\
   All relationship names of a prim.
-- `Stage.relationship_targets(path: String, name: String) -> List[String]`  
+- `Stage.relationship_targets(path: String, name: String) -> List[String]`\
   Composed and forwarded targets, owning their path strings.
-- `Stage.physics_material_path(path: String) -> String`  
+- `Stage.physics_material_path(path: String) -> String`\
   Resolve inherited physics-purpose material binding through the SDK.
-- `Stage.closest_schema(path: String, schema: String) -> String`  
+- `Stage.closest_schema(path: String, schema: String) -> String`\
   Nearest ancestor (including self) carrying the applied API schema.
-- `Stage.is_instance(path: String) -> Bool`  
+- `Stage.is_instance(path: String) -> Bool`\
   Whether the prim is an instance that shares a prototype.
-- `Stage.has_attribute(path: String, name: String) -> Bool`  
+- `Stage.has_attribute(path: String, name: String) -> Bool`\
   Whether the attribute exists, also without a value.
-- `Stage.has_authored_value(path: String, name: String) -> Bool`  
+- `Stage.has_authored_value(path: String, name: String) -> Bool`\
   Whether a layer authors a value; schema fallbacks return False.
-- `Stage.kilograms_per_unit() -> Float64`  
+- `Stage.kilograms_per_unit() -> Float64`\
   Mass unit in kilograms; 1 if unauthored.
-- `Stage.read_vector3(path: String, name: String, time: TimeCode = .default) -> Vector3`  
+- `Stage.read_vector3(path: String, name: String, time: TimeCode = .default) -> Vector3`\
   Read a float or double vector with three components.
-- `Stage.read_quaternion(path: String, name: String, time: TimeCode = .default) -> Quaternion`  
+- `Stage.read_quaternion(path: String, name: String, time: TimeCode = .default) -> Quaternion`\
   Read a float or double quaternion.
-- `Stage.read_matrix4(path: String, name: String, time: TimeCode = .default) -> List[Float64]`  
+- `Stage.read_matrix4(path: String, name: String, time: TimeCode = .default) -> List[Float64]`\
   Read a `matrix4d` as 16 row-major values.
-- `Stage.transform(path: String, time: TimeCode = .default) -> TransformData`  
+- `Stage.transform(path: String, time: TimeCode = .default) -> TransformData`\
   World position, rotation and scale.
 
   Shear, reflection and zero scale raise; use `world_transform` for those.
-- `Stage.read_float_array(path: String, name: String, time: TimeCode = .default) -> List[Float64]`  
+- `Stage.read_float_array(path: String, name: String, time: TimeCode = .default) -> List[Float64]`\
   Read a float or double array.
-- `Stage.read_int_array(path: String, name: String, time: TimeCode = .default) -> List[Int32]`  
+- `Stage.read_int_array(path: String, name: String, time: TimeCode = .default) -> List[Int32]`\
   Read an `int[]` array.
-- `Stage.read_vector3_array(path: String, name: String, time: TimeCode = .default) -> List[Vector3]`  
+- `Stage.read_vector3_array(path: String, name: String, time: TimeCode = .default) -> List[Vector3]`\
   Read an array of float or double vectors with three components.
-- `Stage.attribute_names(path: String) -> List[String]`  
+- `Stage.attribute_names(path: String) -> List[String]`\
   Composed attributes including schema fallback properties.
-- `Stage.read_text(path: String, name: String, time: TimeCode = .default) -> String`  
+- `Stage.read_text(path: String, name: String, time: TimeCode = .default) -> String`\
   Read a string or token value; unsupported types raise an error.
-- `Stage.up_axis() -> String`  
+- `Stage.up_axis() -> String`\
   Up axis `Y` or `Z` of the root or session layer; sublayers do not count.
-- `Stage.meters_per_unit() -> Float64`  
+- `Stage.meters_per_unit() -> Float64`\
   Length unit in meters; 0.01 if the root and session layer have none.
-- `Stage.read_float(path: String, name: String, time: TimeCode = .default) -> Float64`  
+- `Stage.read_float(path: String, name: String, time: TimeCode = .default) -> Float64`\
   Read a float or double attribute, retaining Float64 precision.
-- `Stage.time_codes_per_second() -> Float64`  
+- `Stage.time_codes_per_second() -> Float64`\
   Composed stage rate for converting seconds to numeric time codes.
-- `Stage.read_bool(path: String, name: String, time: TimeCode = .default) -> Bool`  
+- `Stage.read_bool(path: String, name: String, time: TimeCode = .default) -> Bool`\
   Read a `bool` attribute.
-- `Stage.set_float(path: String, name: String, value: Float64, time: TimeCode = .default)`  
+- `Stage.set_float(path: String, name: String, value: Float64, time: TimeCode = .default)`\
   Author a float/double; create a custom double if missing.
 
   Infinity is valid, for example for an open joint limit; NaN is not.
-- `Stage.set_bool(path: String, name: String, value: Bool, time: TimeCode = .default)`  
+- `Stage.set_bool(path: String, name: String, value: Bool, time: TimeCode = .default)`\
   Author a bool; create a custom attribute if missing.
-- `Stage.set_text(path: String, name: String, value: String, time: TimeCode = .default)`  
+- `Stage.set_text(path: String, name: String, value: String, time: TimeCode = .default)`\
   Author a string or token; create a custom string if missing.
-- `Stage.define_prim(path: String, type_name: String = "")`  
+- `Stage.define_prim(path: String, type_name: String = "")`\
   Define ancestors as needed and assign the supplied schema type.
-- `Stage.save()`  
+- `Stage.save()`\
   Save the root layer with its composition arcs and overrides.
-- `Stage.export(filename: String)`  
+- `Stage.export(filename: String)`\
   Flatten the working set; reject unregistered metadata that SDK would drop.
 
   Use Layer.export to preserve layer structure and unknown vendor fields.
-- `Stage.world_transform(path: String, time: TimeCode = .default) -> List[Float64]`  
+- `Stage.world_transform(path: String, time: TimeCode = .default) -> List[Float64]`\
   16 row-major values of USD's row-vector local-to-world matrix.
 
   Translation is in elements 12, 13, 14; values retain stage units. Numeric time codes are frames, not seconds.
-- `Stage.mesh_snapshot(path: String, time: TimeCode = .default) -> MeshSnapshot`  
+- `Stage.mesh_snapshot(path: String, time: TimeCode = .default) -> MeshSnapshot`\
   Own a validated snapshot whose views borrow the snapshot, not the stage.
-- `Stage.bake_mesh(path: String, level: Int, time: TimeCode = .default) -> MeshSnapshot`  
+- `Stage.bake_mesh(path: String, level: Int, time: TimeCode = .default) -> MeshSnapshot`\
   Bake uniform OpenSubdiv geometry to local-space triangles.
 
   Levels 1..6; Catmull-Clark, Loop and bilinear. Does not bake primvars.
-- `Stage.world_transforms_into(paths: List[String], output: MutSpan[Float64, _], time: TimeCode = .default)`  
+- `Stage.world_transforms_into(paths: List[String], output: MutSpan[Float64, _], time: TimeCode = .default)`\
   Evaluate ordered local-to-world matrices with one SDK transform cache.
-- `Stage.world_transforms(paths: List[String], time: TimeCode = .default) -> List[Float64]`  
+- `Stage.world_transforms(paths: List[String], time: TimeCode = .default) -> List[Float64]`\
   Return packed row-major local-to-world matrices in input path order.
-- `Stage.mesh(path: String, time: TimeCode = .default) -> MeshData`  
+- `Stage.mesh(path: String, time: TimeCode = .default) -> MeshData`\
   Return independent mutable points and topology copied from one snapshot.
 
 ### `MeshSnapshot`
@@ -1677,28 +1677,28 @@ outside this API. A snapshot is not used concurrently across threads.
 
 - `MeshSnapshot(stage: Stage, path: String, time: TimeCode = .default)`
 - `MeshSnapshot(stage: Stage, path: String, time: TimeCode = .default, *, subdivision_level: Int)`
-- `MeshSnapshot.point_count() -> Int`  
+- `MeshSnapshot.point_count() -> Int`\
   Number of points, not of components.
-- `MeshSnapshot.face_count() -> Int`  
+- `MeshSnapshot.face_count() -> Int`\
   Number of polygons.
-- `MeshSnapshot.points() -> ImmSpan[Float32, origin_of(self)]`  
+- `MeshSnapshot.points() -> ImmSpan[Float32, origin_of(self)]`\
   Borrow packed local XYZ points.
-- `MeshSnapshot.face_vertex_counts() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshSnapshot.face_vertex_counts() -> ImmSpan[Int32, origin_of(self)]`\
   Borrow the vertex count per polygon.
-- `MeshSnapshot.face_vertex_indices() -> ImmSpan[Int32, origin_of(self)]`  
+- `MeshSnapshot.face_vertex_indices() -> ImmSpan[Int32, origin_of(self)]`\
   Borrow the point indices of all polygons.
-- `MeshSnapshot.copy_into(points: MutSpan[Float32, _], counts: MutSpan[Int32, _], indices: MutSpan[Int32, _])`  
+- `MeshSnapshot.copy_into(points: MutSpan[Float32, _], counts: MutSpan[Int32, _], indices: MutSpan[Int32, _])`\
   Write to exact-sized, disjoint caller buffers; validate before any write.
-- `MeshSnapshot.materialize() -> MeshData`  
+- `MeshSnapshot.materialize() -> MeshData`\
   Copy points and topology into independent, mutable lists.
 
 ## `usd_mojo.validation`
 
 Owned findings for a composed working set, with explicit validator coverage.
 
-- `validator_names() -> List[String]`  
+- `validator_names() -> List[String]`\
   Names that `validate_stage` accepts in `validators`.
-- `validate_stage(stage: Stage, *, validators: List[String] = List[String](), time: Optional[TimeCode] = None, max_issues: Int = 1000) -> ValidationReport`  
+- `validate_stage(stage: Stage, *, validators: List[String] = List[String](), time: Optional[TimeCode] = None, max_issues: Int = 1000) -> ValidationReport`\
   Run SDK validators and the mesh checker; never fix or save source data.
 
   An empty validator list selects all available rules. time=None includes all authored samples; an explicit TimeCode selects its default/sample value. max_issues limits returned detail, not SDK execution or total error counts. Inactive, masked, muted, unloaded and unselected variant contents are outside the working set. Invalid SDK sites can lack a retrievable object path.
@@ -1721,9 +1721,9 @@ Findings together with the working set that was checked.
 
 Fields: `issues: List[ValidationIssue]`, `validators: List[String]`, `population_mask: List[String]`, `unloaded_payloads: List[String]`, `muted_layers: List[String]`, `total_issues: UInt64`, `error_count: UInt64`, `warning_count: UInt64`, `info_count: UInt64`, `time: Optional[TimeCode]`
 
-- `ValidationReport.is_valid() -> Bool`  
+- `ValidationReport.is_valid() -> Bool`\
   No errors from the selected rules/time on this working set.
-- `ValidationReport.truncated() -> Bool`  
+- `ValidationReport.truncated() -> Bool`\
   Whether `max_issues` left out details of further findings.
 
 ## `usd_mojo.value`
@@ -1746,23 +1746,23 @@ for one element.
 Fields: `type_name: String`, `numbers: List[Float64]`, `integers: List[Int64]`, `unsigned_integers: List[UInt64]`, `texts: List[String]`
 
 - `Value(type_name: String)`
-- `Value.floating(type_name: String, values: List[Float64]) -> Self`  
+- `Value.floating(type_name: String, values: List[Float64]) -> Self`\
   Create a half, float, double or timecode value, also as vector or array.
-- `Value.signed(type_name: String, values: List[Int64]) -> Self`  
+- `Value.signed(type_name: String, values: List[Int64]) -> Self`\
   Create an `int` or `int64` value, also as vector or array.
-- `Value.unsigned(type_name: String, values: List[UInt64]) -> Self`  
+- `Value.unsigned(type_name: String, values: List[UInt64]) -> Self`\
   Create an unsigned or bool value; bools are 0 or 1.
-- `Value.text(type_name: String, values: List[String]) -> Self`  
+- `Value.text(type_name: String, values: List[String]) -> Self`\
   Create a string, token, asset or path expression value.
-- `Value.as_bool() -> Bool`  
+- `Value.as_bool() -> Bool`\
   Return a single `bool`; numbers are not converted.
-- `Value.as_int() -> Int`  
+- `Value.as_int() -> Int`\
   Return a single signed or unsigned integer that fits into `Int`.
-- `Value.as_float() -> Float64`  
+- `Value.as_float() -> Float64`\
   Return a single `half`, `float`, `double` or `timecode`.
 
   Integers are not converted; vectors and arrays stay in `numbers`.
-- `Value.as_string() -> String`  
+- `Value.as_string() -> String`\
   Return a single text such as `string`, `token` or `asset`.
 
 ## `usd_mojo.values`

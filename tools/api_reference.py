@@ -50,7 +50,7 @@ def entry(name, doc):
     summary, _, details = doc.partition("\n\n")
     summary = " ".join(summary.split())
     result = f"- `{name}`"
-    result += f"  \n  {summary}" if summary else ""
+    result += f"\\\n  {summary}" if summary else ""
     for paragraph in details.split("\n\n") if details else []:
         result += "\n\n  " + " ".join(paragraph.split())
     return result
@@ -116,7 +116,7 @@ def generate(root=ROOT):
     for path in sorted((root / "src/usd_mojo").glob("[a-z]*.mojo")):
         if path.stem in names or path.stem in OPTIONAL:
             parts.append(module_reference(path, names.get(path.stem)))
-    return "\n\n".join(parts) + "\n"
+    return "\n".join(line.rstrip() for line in "\n\n".join(parts).splitlines()) + "\n"
 
 
 def check(root=ROOT):

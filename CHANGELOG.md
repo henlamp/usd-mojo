@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0
 
 - Upgraded compiler target and precompiled packages to Mojo 1.3.0.
 - `applied_schemas`, `has_schema` and `closest_schema` include authored API schemas
