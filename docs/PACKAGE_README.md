@@ -1,38 +1,27 @@
-# usd-mojo compiled package
+# USD Mojo binary archive
 
-This archive contains a compiler/platform-specific Mojo module and the native
-OpenUSD bridge. The core archive has no physics engine or renderer dependency.
-Archives with the `-imaging` suffix add the optional Hydra library; link them
-with `usd-mojo-build --imaging` to use `usd_mojo.imaging`.
-Archives with `-materialx` add `usd_mojo.materialx`;
-use `usd-mojo-build --materialx --materialx-prefix PATH` with MaterialX 1.39.5.
-Hydra MaterialX archives additionally require their matching `--sdk-prefix`;
-the optional SDK's source/patch identity is checked before compilation.
+The archive contains `usd_mojo`, the OpenUSD bridge and `usd-mojo-build`. Activate the matching Mojo and OpenUSD environment listed in `manifest.json` and unpack the archive as `vendor/usd-mojo`.
 
-Activate the matching Mojo/OpenUSD environment, unpack the package as
-`vendor/usd-mojo`, and compile a program in your project:
+From your project directory:
 
 ```sh
+mkdir -p bin
 vendor/usd-mojo/usd-mojo-build consumer.mojo -o bin/consumer
 ./bin/consumer scene.usda
 ```
 
-To provision dependencies, use the pinned Pixi environment from the
-[usd-mojo repository](https://github.com/henlamp/usd-mojo). This archive does not
-bundle OpenUSD or the compiler. Their exact versions and the platform are in
-`manifest.json`. A custom SDK prefix can be passed with `--sdk-prefix` or
-`USD_MOJO_SDK_PREFIX`; otherwise the activated environment supplies it.
-The Conda SDK requires its matching CPython shared library.
+Use the [source checkout's Pixi environment](https://github.com/henlamp/usd-mojo) for the toolkit, or select your SDK with `--sdk-prefix` or `USD_MOJO_SDK_PREFIX`. Keep the matching SDK available when relocating the executable. The Conda SDK uses its matching CPython shared library.
 
-The helper rejects compiler/platform/SDK mismatches and modified components.
-Executables and packages can relocate together; the matching external SDK must
-remain available. See [API](docs/API.md), [validation](docs/VALIDATION.md) and
-[benchmarks](docs/BENCHMARKS.md) for supported operations and limits. The full
-source checkout's development commands are not included in this compiled archive.
+| Archive | Build option |
+| --- | --- |
+| Core | none |
+| `-imaging` | `--imaging` |
+| `-materialx` | `--materialx --materialx-prefix PATH` (MaterialX 1.39.5) |
 
-Original library/bridge code: [MIT](LICENSE). External dependencies retain their
-own terms and attribution: [third-party notices](THIRD_PARTY_NOTICES.md),
-[OpenUSD license](licenses/OpenUSD-LICENSE.txt) and
-[OpenUSD notices](licenses/OpenUSD-NOTICE.txt).
+For Hydra with MaterialX, also pass the matching `--sdk-prefix`. The launcher verifies SDK identity and archive contents.
+
+[API guide](docs/API.md) · [Tests](docs/VALIDATION.md) · [Benchmarks](docs/BENCHMARKS.md)
+
+[MIT](LICENSE) for the library and bridge. [SDK and third-party notices](THIRD_PARTY_NOTICES.md) · [OpenUSD license](licenses/OpenUSD-LICENSE.txt) · [OpenUSD notices](licenses/OpenUSD-NOTICE.txt)
 
 MAX® and Mojo® are trademarks of Modular, Inc. used under license.
