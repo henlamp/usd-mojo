@@ -3,3 +3,4 @@
 
 # Preserve original upstream license/notice bytes, including line endings.
 licenses/** -text
+licenses/oneTBB-NOTICES.txt whitespace=-blank-at-eol,-blank-at-eof

@@ -38,7 +38,7 @@ The OpenUSD SDK retains its own runtime dependencies.
 
 To open an existing scene, omit `create=True`.
 
-Version 0.4.0 targets Mojo 1.3.0 and OpenUSD 26.08 on macOS ARM64 and Linux x86-64.
+Version 0.4.1 targets Mojo 1.3.0 and OpenUSD 26.08 on macOS ARM64 and Linux x86-64.
 The SDK resolves assets and plugins; untrusted scenes need process isolation.
 Physics simulation is outside the library. Stages are move-only and must not
 be accessed concurrently.
@@ -49,3 +49,5 @@ be accessed concurrently.
 
 [MIT](LICENSE). OpenUSD and other SDK dependencies retain their own licenses;
 see [third-party notices](THIRD_PARTY_NOTICES.md).
+
+MAX® and Mojo® are trademarks of Modular, Inc. used under license.

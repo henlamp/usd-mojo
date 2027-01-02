@@ -128,7 +128,7 @@ def inspect(artifact, rattler, destination):
         raise ValueError("Unexpected package metadata")
     if (
         ("mojo-compiler ==" + pins()["mojo"]) not in metadata["depends"]
-        or metadata["license"] != "MIT"
+        or metadata["license"] != recipe["about"]["license"]
     ):
         raise ValueError("Compiler or license metadata mismatch")
     check_linux_abi(metadata, destination / "lib/libusd_mojo_bridge.so")

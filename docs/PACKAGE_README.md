@@ -34,3 +34,5 @@ Original library/bridge code: [MIT](LICENSE). External dependencies retain their
 own terms and attribution: [third-party notices](THIRD_PARTY_NOTICES.md),
 [OpenUSD license](licenses/OpenUSD-LICENSE.txt) and
 [OpenUSD notices](licenses/OpenUSD-NOTICE.txt).
+
+MAX® and Mojo® are trademarks of Modular, Inc. used under license.

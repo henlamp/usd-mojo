@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+Include oneTBB notices in packages and label the changes to the OpenUSD source files.
+
 ## 0.4.0
 
 - Upgraded compiler target and precompiled packages to Mojo 1.3.0.

@@ -1,6 +1,15 @@
 --- a/pxr/imaging/hdSt/materialXShaderGen.cpp
 +++ b/pxr/imaging/hdSt/materialXShaderGen.cpp
-@@ -961,6 +961,23 @@
+@@ -3,6 +3,8 @@
+ //
+ // Licensed under the terms set forth in the LICENSE.txt file available at
+ // https://openusd.org/license.
++//
++// Modified by henlamp for usd-mojo to supply MaterialX unlit uniforms.
+ //
+ #include "pxr/imaging/hdSt/materialXShaderGen.h"
+ #include "pxr/imaging/hdSt/materialXFilter.h"
+@@ -961,6 +963,23 @@
      mx::GenContext& mxContext,
      mx::ShaderStage& mxStage) const
  {
@@ -24,7 +33,7 @@
      // Add a per-light shadowOcclusion value to the lightData uniform block
      addStageUniform(mx::HW::LIGHT_DATA, mx::Type::FLOAT,
          "shadowOcclusion", mxStage);
-@@ -1252,6 +1269,23 @@
+@@ -1252,6 +1271,23 @@
      }
      resourceBindingCtx->emitDirectives(mxContext, mxStage);
  

@@ -4,6 +4,8 @@
 // Licensed under the terms set forth in the LICENSE.txt file available at
 // https://openusd.org/license.
 //
+// Modified by henlamp for usd-mojo. Trailing whitespace normalized.
+//
 #ifndef PXR_USD_USD_UTILS_ASSET_LOCALIZATION_DELEGATE_H
 #define PXR_USD_USD_UTILS_ASSET_LOCALIZATION_DELEGATE_H
 

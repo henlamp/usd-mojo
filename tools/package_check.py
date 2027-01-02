@@ -96,6 +96,8 @@ def main():
         "CHANGELOG.md",
         "licenses/OpenUSD-LICENSE.txt",
         "licenses/OpenUSD-NOTICE.txt",
+        "licenses/oneTBB-LICENSE.txt",
+        "licenses/oneTBB-NOTICES.txt",
     ):
         assert (installed / relative).is_file(), relative
     assert not (installed / "docs/evidence").exists()

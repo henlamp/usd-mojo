@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30)
-project(usd_mojo_bridge VERSION 0.4.0 LANGUAGES CXX)
+project(usd_mojo_bridge VERSION 0.4.1 LANGUAGES CXX)
 find_package(pxr CONFIG REQUIRED)
 find_package(OpenSubdiv CONFIG REQUIRED)
 set(USDM_SDK_RPATH)

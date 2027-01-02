@@ -22,7 +22,13 @@ https://github.com/PixarAnimationStudios/OpenSubdiv/tree/v3_7_0
 OpenSubdiv binaries are external; unmodified upstream license and notices are
 retained under `licenses/` and in packages.
 
-Mojo 1.2.0 and the development environment have their own dependency terms.
+The bridge includes code compiled from oneTBB 2023.0.0 C++ headers, including
+work by Intel Corporation and UXL Foundation contributors. oneTBB is Apache-2.0.
+Its upstream license and third-party notices are in `licenses/oneTBB-LICENSE.txt`
+and `licenses/oneTBB-NOTICES.txt`. The oneTBB shared library is an external dependency.
+https://github.com/uxlfoundation/oneTBB/tree/v2023.0.0
+
+Mojo 1.3.0 and the development environment have their own dependency terms.
 The Mojo API performs no Python calls. The Conda SDK requires its matching
 CPython shared library at runtime. Python also runs build tools and independent
 verification through the SDK reference API. SDK/compiler binaries are external
@@ -38,3 +44,5 @@ The optional OpenUSD bootstrap applies the version-bound MaterialX-unlit patch
 in `tools/patches/`. That patch modifies OpenUSD code under the OpenUSD license;
 its original license and notices remain applicable. Archive, patch and patched
 file checksums are recorded in `tools/optional_sdks.json` and the SDK identity.
+
+MAX® and Mojo® are trademarks of Modular, Inc. used under license.

@@ -1,7 +1,7 @@
 {
   "package": {
     "name": "usd-mojo",
-    "version": "0.4.0"
+    "version": "0.4.1"
   },
   "source": {
     "path": ".."
@@ -98,7 +98,7 @@
   "about": {
     "homepage": "https://github.com/henlamp/usd-mojo",
     "repository": "https://github.com/henlamp/usd-mojo.git",
-    "license": "MIT",
+    "license": "MIT AND Apache-2.0 AND LicenseRef-TOST-1.0",
     "license_file": [
       "LICENSE",
       "THIRD_PARTY_NOTICES.md",
@@ -106,7 +106,9 @@
       "licenses/OpenUSD-NOTICE.txt",
       "licenses/OpenSubdiv-LICENSE.txt",
       "licenses/OpenSubdiv-NOTICE.txt",
-      "licenses/MaterialX-LICENSE.txt"
+      "licenses/MaterialX-LICENSE.txt",
+      "licenses/oneTBB-LICENSE.txt",
+      "licenses/oneTBB-NOTICES.txt"
     ],
     "summary": "Typed Mojo access to OpenUSD scenes and geometry"
   },

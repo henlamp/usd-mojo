@@ -40,6 +40,21 @@ def source(name):
         with tarfile.open(archive) as snapshot:
             snapshot.extractall(cache, filter="data")
         receipt.write_text(row["sha256"])
+    else:
+        for entry in row.get("patches", []):
+            previous = entry.get("previous_sha256")
+            original = target / entry["file"]
+            if not previous or not original.is_file():
+                continue
+            if hashlib.sha256(original.read_bytes()).hexdigest() != previous:
+                continue
+            # Restore just the known old patch target from the verified archive.
+            with tarfile.open(archive) as snapshot:
+                member = snapshot.extractfile(f"{row['source']}/{entry['file']}")
+                data = member.read() if member is not None else b""
+            if hashlib.sha256(data).hexdigest() != entry["before_sha256"]:
+                raise ValueError("SDK patch source checksum mismatch")
+            original.write_bytes(data)
     return target, row
 
 

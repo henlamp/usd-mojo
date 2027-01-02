@@ -14,9 +14,10 @@
       {
         "file": "pxr/imaging/hdSt/materialXShaderGen.cpp",
         "before_sha256": "1ed4ce7a103ce3e181ae9bf77cdf26e7b5e197cbacc2207024b1b6b7d0eee124",
-        "after_sha256": "b9409b4863178a89d500761b78edb068dd4310dfbdd3e8568cfb4b04258fbf3a",
+        "after_sha256": "cd51b662c168b2f10e9873109e16d22e9ac71affce2f3e13b8d36146e3e5b3ff",
         "patch": "tools/patches/openusd-26.08-materialx-unlit.patch",
-        "patch_sha256": "cd0a266b5067c6846d2ee473e682b8f27a29b9e05c548dc77e8cfd54987b668e"
+        "patch_sha256": "8359757cbf9e71d077f00c88622bbe3998350c7cc7488b3e23382b45e07617be",
+        "previous_sha256": "b9409b4863178a89d500761b78edb068dd4310dfbdd3e8568cfb4b04258fbf3a"
       }
     ]
   }
